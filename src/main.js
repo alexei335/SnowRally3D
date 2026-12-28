@@ -173,14 +173,14 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const steerInput=(held.right?1:0)-(held.left?1:0);
   state.steer=THREE.MathUtils.damp(state.steer,steerInput,6,dt);
   const stats=player.userData.stats;
-  const accel=(held.gas?24*stats.power:0),brake=held.brake?43:0;
+  const surfaceGrip=activeStage().surface==='ЛЁД'?.62:activeStage().surface==='ГРУНТ'?.88:activeStage().surface==='КАМНИ'?.78:.96;\n  const accel=(held.gas?24*stats.power/stats.weight:0),brake=held.brake?43/stats.weight:0;
   state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?.29:1.8)*dt;
   if(held.handbrake)state.speed-=15*dt;
   state.speed=THREE.MathUtils.clamp(state.speed,0,65);
   const kmh=Math.round(state.speed*3.6),steerScale=(.22+state.speed*.010)*(held.handbrake?1.5:1);
-  const yaw=state.steer*steerScale;
+  const yaw=state.steer*steerScale*surfaceGrip;
   player.rotation.y=THREE.MathUtils.damp(player.rotation.y,yaw,4.2,dt);
-  const center=curve(state.z),lateral=state.steer*state.speed*(held.handbrake?1.05:.52)*stats.grip;
+  const center=curve(state.z),lateral=state.steer*state.speed*(held.handbrake?1.05:.52)*stats.grip*surfaceGrip;
   player.position.x+=lateral*dt;
   player.position.x=THREE.MathUtils.damp(player.position.x,center+Math.sin(player.rotation.y)*Math.min(state.speed*.22,7),.35,dt);
   state.z+=Math.max(0,state.speed*Math.cos(player.rotation.y)*dt);
