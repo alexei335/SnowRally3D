@@ -154,8 +154,17 @@ ui('#shadows').onchange=e=>{settings.shadows=e.target.checked;renderer.shadowMap
 ui('#particles-toggle').onchange=e=>{settings.particles=e.target.checked;flakes.visible=settings.particles;};
 ui('#camera-distance').oninput=e=>{settings.cameraDistance=Number(e.target.value)/100;};
 
-const audio={ctx:null,osc:null,gain:null};
-function startAudio(){if(audio.ctx)return;try{audio.ctx=new AudioContext();audio.osc=audio.ctx.createOscillator();audio.gain=audio.ctx.createGain();audio.osc.type='sawtooth';audio.gain.gain.value=0;audio.osc.connect(audio.gain).connect(audio.ctx.destination);audio.osc.start();}catch{}}
+const audio={ctx:null,osc:null,gain:null,wind:null,windGain:null};
+function startAudio(){if(audio.ctx)return;try{
+ audio.ctx=new AudioContext();
+ audio.osc=audio.ctx.createOscillator();audio.gain=audio.ctx.createGain();audio.osc.type='sawtooth';audio.gain.gain.value=0;audio.osc.connect(audio.gain).connect(audio.ctx.destination);audio.osc.start();
+ const buffer=audio.ctx.createBuffer(1,audio.ctx.sampleRate*2,audio.ctx.sampleRate),data=buffer.getChannelData(0);
+ for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.32;
+ audio.wind=audio.ctx.createBufferSource();audio.wind.buffer=buffer;audio.wind.loop=true;
+ const filter=audio.ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.value=430;
+ audio.windGain=audio.ctx.createGain();audio.windGain.gain.value=.012;
+ audio.wind.connect(filter).connect(audio.windGain).connect(audio.ctx.destination);audio.wind.start();
+ }catch{}}
 document.addEventListener('pointerdown',startAudio,{once:true});
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
@@ -195,7 +204,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   timeEl.textContent=fmt(state.elapsed);meterEl.textContent=Math.min(3000,Math.floor(state.z))+' / 3000 м';progressEl.style.width=Math.min(100,state.z/30)+'%';
   ui('#damage').textContent=Math.round(state.damage)+'%';
   if(state.z>=3000){state.finished=true;ui('#result').textContent='Время: '+fmt(state.elapsed)+' · Макс. скорость: '+kmh+' км/ч';ui('#finish').classList.remove('hidden');}
-  if(audio.ctx&&audio.osc){audio.osc.frequency.setTargetAtTime(55+state.speed*5,audio.ctx.currentTime,.08);audio.gain.gain.setTargetAtTime(held.gas?.018:.004,audio.ctx.currentTime,.08);}
+  if(audio.ctx&&audio.osc){audio.osc.frequency.setTargetAtTime(55+state.speed*5,audio.ctx.currentTime,.08);audio.gain.gain.setTargetAtTime(held.gas?.018:.004,audio.ctx.currentTime,.08);if(audio.windGain)audio.windGain.gain.setTargetAtTime(.008+state.speed*.00045,audio.ctx.currentTime,.2);}
  }
  // Chase camera is attached to the car's local rear axis, never to its side.
  const back=new THREE.Vector3(0,5.0,(-12.2-3.5*settings.cameraDistance));
