@@ -45,16 +45,18 @@ const roadY=z=>activeStage().height(z);
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,3600),snow);
 ground.rotation.x=-Math.PI/2;ground.position.set(0,-1,1500);ground.receiveShadow=true;scene.add(ground);
 
+let roadGroup=null;
 function buildRoad(){
+ if(roadGroup)scene.remove(roadGroup);roadGroup=new THREE.Group();
  const seg=600,verts=[],uv=[],idx=[];
  for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
- const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;scene.add(m);
+ const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
  const edge=new THREE.BufferGeometry(),ev=[],ei=[];
  for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);}}
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
- edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;scene.add(em);
+ edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
 buildRoad();
 
@@ -130,7 +132,7 @@ addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=
 function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60),c=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');}
 function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);ui('#selected-car').textContent=carDefs[i][0];document.querySelectorAll('[data-car]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.car)===i));}
 function reset(){state.z=5;state.speed=0;state.steer=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)+.08,5);player.rotation.set(0,0,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
-function selectStage(n){selectedStage=n;ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));}
+function selectStage(n){selectedStage=n;buildRoad();ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));}
 document.querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>selectStage(Number(b.dataset.stage))));
 document.querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>updateCarChoice(Number(b.dataset.car))));
 ui('#start-race').onclick=()=>{reset();ui('#stage-menu').classList.add('hidden');state.started=true;messageEl.textContent='ПОЕХАЛИ!';};
