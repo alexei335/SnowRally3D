@@ -37,9 +37,13 @@ edgeGeo.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edgeGeo.
 const mountainMat=mat(0xa9bdc9),mountainTop=mat(0xeaf2f4);
 for(let i=0;i<34;i++){const h=65+Math.random()*110,r=50+Math.random()*60;const m=new THREE.Mesh(new THREE.ConeGeometry(r,h,5),mountainMat);const z=-100+Math.random()*3300,side=(Math.random()<.5?-1:1);m.position.set(curve(z)+side*(130+Math.random()*170),h/2-5,z);m.rotation.y=Math.random()*6;scene.add(m);const cap=new THREE.Mesh(new THREE.ConeGeometry(r*.55,h*.46,5),mountainTop);cap.position.y=h*.28;m.add(cap);}
 const treeGeo=new THREE.ConeGeometry(1,1,6),trunkGeo=new THREE.CylinderGeometry(.13,.2,1.2,5);
-const treeMat=mat(0x25424b),trunkMat=mat(0x574b43);
-for(let i=0;i<520;i++){const z=Math.random()*3100+20,side=Math.random()<.5?-1:1,x=curve(z)+side*(12+Math.random()*75),scale=2.5+Math.random()*7;const trunk=new THREE.Mesh(trunkGeo,trunkMat);trunk.scale.setScalar(scale*.24);trunk.scale.y*=1.8;trunk.position.set(x,scale*.18+roadY(z)-1,z);scene.add(trunk);const t=new THREE.Mesh(treeGeo,treeMat);t.scale.set(scale*.65,scale,scale*.65);t.position.set(x,scale*.7+roadY(z)-1,z);scene.add(t);}
-for(let i=0;i<90;i++){const z=i*34+15;for(const s of [-1,1]){const post=new THREE.Mesh(new THREE.BoxGeometry(.12,.8,.12),white);post.position.set(curve(z)+s*7.8,roadY(z)+.4,z);scene.add(post);const marker=new THREE.Mesh(new THREE.BoxGeometry(.13,.22,.14),red);marker.position.set(curve(z)+s*7.8,roadY(z)+.65,z);scene.add(marker);}}
+const treeMat=mat(0x25424b),trunkMat=mat(0x574b43),dummy=new THREE.Object3D();
+const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
+for(let i=0;i<520;i++){const z=Math.random()*3100+20,side=Math.random()<.5?-1:1,x=curve(z)+side*(12+Math.random()*75),scale=2.5+Math.random()*7;dummy.position.set(x,scale*.18+roadY(z)-1,z);dummy.scale.set(scale*.24,scale*.43,scale*.24);dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);dummy.position.set(x,scale*.7+roadY(z)-1,z);dummy.scale.set(scale*.65,scale,scale*.65);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);}
+scene.add(trunks,crowns);
+const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.8,.12),white,180),markers=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.22,.14),red,180);
+for(let i=0;i<90;i++){const z=i*34+15;for(let j=0;j<2;j++){const s=j===0?-1:1,x=curve(z)+s*7.8;dummy.position.set(x,roadY(z)+.4,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);dummy.position.set(x,roadY(z)+.65,z);dummy.updateMatrix();markers.setMatrixAt(i*2+j,dummy.matrix);}}
+scene.add(posts,markers);
 
 function makeCar(){
  const car=new THREE.Group();
