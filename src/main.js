@@ -173,7 +173,8 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const steerInput=(held.right?1:0)-(held.left?1:0);
   state.steer=THREE.MathUtils.damp(state.steer,steerInput,6,dt);
   const stats=player.userData.stats;
-  const surfaceGrip=activeStage().surface==='ЛЁД'?.62:activeStage().surface==='ГРУНТ'?.88:activeStage().surface==='КАМНИ'?.78:.96;\n  const accel=(held.gas?24*stats.power/stats.weight:0),brake=held.brake?43/stats.weight:0;
+  const surfaceGrip=activeStage().surface==='ЛЁД'?.62:activeStage().surface==='ГРУНТ'?.88:activeStage().surface==='КАМНИ'?.78:.96;
+  const accel=(held.gas?24*stats.power/stats.weight:0),brake=held.brake?43/stats.weight:0;
   state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?.29:1.8)*dt;
   if(held.handbrake)state.speed-=15*dt;
   state.speed=THREE.MathUtils.clamp(state.speed,0,65);
