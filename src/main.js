@@ -7,19 +7,20 @@ scene.background=new THREE.Color(0x9bb7c8);
 scene.fog=new THREE.FogExp2(0xb9cbd4,0.00155);
 const camera=new THREE.PerspectiveCamera(66,innerWidth/innerHeight,.1,1800);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));
 renderer.setSize(innerWidth,innerHeight);
-renderer.shadowMap.enabled=false;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.28;
 root.appendChild(renderer.domElement);
 
 scene.add(new THREE.HemisphereLight(0xe4f5ff,0x596a79,2.0));
-const sun=new THREE.DirectionalLight(0xfff4df,2.1);sun.position.set(-80,140,-40);scene.add(sun);
+const sun=new THREE.DirectionalLight(0xfff4df,2.1);sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=-90;sun.shadow.camera.right=90;sun.shadow.camera.top=120;sun.shadow.camera.bottom=-120;sun.shadow.bias=-0.00025;scene.add(sun);
 const mat=(color,rough=.85,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const snow=mat(0xe8f2f6),snowShade=mat(0xc8dbe5),roadMat=mat(0x65727c),iceMat=mat(0x9eb7c5,.35),black=mat(0x101820,.7),rubber=mat(0x090d11),glass= new THREE.MeshStandardMaterial({color:0x142d40,roughness:.22,metalness:.45}),red=mat(0xc62d36,.45),white=mat(0xf3f5f2,.45),lamp=new THREE.MeshStandardMaterial({color:0xfff1cc,emissive:0xffd98a,emissiveIntensity:2});
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,3600),snow);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.8,1500);scene.add(ground);
+const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,3600),snow);ground.rotation.x=-Math.PI/2;ground.position.set(0,-.8,1500);ground.receiveShadow=true;scene.add(ground);
 
 function curve(z){return Math.sin(z*.0025)*31+Math.sin(z*.0062)*8+Math.sin(z*.0008)*25}
 function roadY(z){return 1.8+Math.sin(z*.003)*2.1+Math.sin(z*.009)*.65}
@@ -28,7 +29,7 @@ const seg=600;
 for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z);for(let j=0;j<=8;j++){const x=(j/8-.5)*13;verts.push(c+x,y,z);uv.push(j/8,i/8);}}
 for(let i=0;i<seg;i++)for(let j=0;j<8;j++){const a=i*9+j,b=a+9;indices.push(a,b,a+1,a+1,b,b+1);}
 roadGeo.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));roadGeo.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));roadGeo.setIndex(indices);roadGeo.computeVertexNormals();
-const road=new THREE.Mesh(roadGeo,roadMat);scene.add(road);
+const road=new THREE.Mesh(roadGeo,roadMat);road.receiveShadow=true;road.castShadow=true;scene.add(road);
 const edgeGeo=new THREE.BufferGeometry(),ev=[],ei=[];
 for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const side of [-1,1]){ev.push(c+side*6.5,y,z,c+side*7.2,y+.05,z);}}
 for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
@@ -60,7 +61,7 @@ function makeCar(){
  for(const x of [-.98,.98])for(const z of [-1.32,1.32]){const pivot=new THREE.Group();pivot.position.set(x,.62,z);car.add(pivot);const tire=new THREE.Mesh(new THREE.CylinderGeometry(.43,.43,.28,14),rubber);tire.rotation.z=Math.PI/2;pivot.add(tire);const rim=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.3,12),mat(0xaab7c0,.32,.7));rim.rotation.z=Math.PI/2;pivot.add(rim);wheels.push({pivot,tire,x,z});}
  car.userData.wheels=wheels;return car;
 }
-const player=makeCar();player.position.set(curve(0),roadY(0)+.08,5);scene.add(player);
+const player=makeCar();player.position.set(curve(0),roadY(0)+.08,5);player.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});scene.add(player);
 const rivals=[];
 for(let n=0;n<3;n++){const rival=makeCar();rival.scale.setScalar(.9);scene.add(rival);rivals.push({mesh:rival,z:55+n*36,phase:n*2.2,speed:30+n*3});}
 const snowParticles=new THREE.BufferGeometry(),particlePositions=new Float32Array(650*3);for(let i=0;i<650;i++){particlePositions[i*3]=(Math.random()-.5)*90;particlePositions[i*3+1]=Math.random()*35;particlePositions[i*3+2]=Math.random()*120;}snowParticles.setAttribute('position',new THREE.BufferAttribute(particlePositions,3));const flakes=new THREE.Points(snowParticles,new THREE.PointsMaterial({color:0xffffff,size:.22,transparent:true,opacity:.8}));scene.add(flakes);
@@ -85,7 +86,7 @@ let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
  if(!state.finished){const steerInput=(held.left?1:0)-(held.right?1:0);state.steer=THREE.MathUtils.damp(state.steer,steerInput,5,dt);const accel=held.gas?27:0,brake=held.brake?42:0;state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?0.34:1.8)*dt;if(held.handbrake)state.speed-=17*dt;state.speed=THREE.MathUtils.clamp(state.speed,0,62);
   const kmh=Math.round(state.speed*3.6);const yaw=state.steer*(.25+state.speed*.012)*(held.handbrake?1.55:1);player.rotation.y=THREE.MathUtils.damp(player.rotation.y,-yaw*.55,4,dt);
-  const lateral=-state.steer*state.speed*(held.handbrake?1.1:.58);const targetX=curve(state.z);const x=player.position.x+lateral*dt;player.position.x=THREE.MathUtils.damp(x,targetX+state.steer*state.speed*.11,1.5,dt);state.z+=state.speed*dt;player.position.z=state.z;player.position.y=roadY(state.z)+.08+Math.sin(state.z*.06)*.025;
+  const lateral=state.steer*state.speed*(held.handbrake?1.1:.58);const targetX=curve(state.z);const x=player.position.x+lateral*dt;player.position.x=THREE.MathUtils.damp(x,targetX+state.steer*state.speed*.11,1.5,dt);state.z+=state.speed*dt;player.position.z=state.z;player.position.y=roadY(state.z)+.08+Math.sin(state.z*.06)*.025;
   state.offroad=Math.abs(player.position.x-curve(state.z));
   let hit=false;
   if(state.offroad>6.0){hit=true;player.position.x=curve(state.z)+Math.sign(player.position.x-curve(state.z))*6.0;}
@@ -100,9 +101,9 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   if(state.z>=3000){state.finished=true;document.querySelector('#result').textContent='Время: '+fmt(state.elapsed)+' · Максимальная скорость: '+kmh+' км/ч';document.querySelector('#finish').classList.remove('hidden');}
   speedEl.textContent=String(kmh).padStart(3,'0');document.querySelector('#gear').textContent=String(Math.max(1,Math.min(6,Math.floor(kmh/32)+1)));timeEl.textContent=fmt(state.elapsed);meterEl.textContent=Math.min(3000,Math.floor(state.z))+' / 3000 м';progressEl.style.width=Math.min(100,state.z/30)+'%';
  }
- const lookZ=state.z+8;const cx=curve(state.z);const desired=new THREE.Vector3(cx-player.position.x+player.position.x*.15,player.position.y+5.4,state.z-11);camera.position.lerp(desired,1-Math.exp(-3.2*dt));camera.lookAt(curve(lookZ),roadY(lookZ)+1.2,lookZ);
+ const lookZ=state.z+8;const cx=curve(state.z);const followOffset=new THREE.Vector3(0,5.1,-11.5);followOffset.applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);const desired=player.position.clone().add(followOffset);camera.position.lerp(desired,1-Math.exp(-4.5*dt));const lookTarget=player.position.clone().add(new THREE.Vector3(0,1.15,9).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y));camera.lookAt(lookTarget);
  flakes.position.set(player.position.x,player.position.y+5,player.position.z+20);const p=flakes.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*7;if(p.array[i*3+1]<-2)p.array[i*3+1]=30;}p.needsUpdate=true;
  renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
-addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));});
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.25));});
