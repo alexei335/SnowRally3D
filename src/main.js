@@ -85,13 +85,13 @@ const treeGeo=new THREE.ConeGeometry(1,1,7),trunkGeo=new THREE.CylinderGeometry(
 const treeMat=mat(0x29434a),trunkMat=mat(0x584b40),dummy=new THREE.Object3D();
 const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
 const obstacles=[];
-for(let i=0;i<520;i++){const z=Math.random()*3100+20,s=Math.random()<.5?-1:1,x=curve(z)+s*(13+Math.random()*76),scale=2.8+Math.random()*7;
+for(let i=0;i<520;i++){const z=Math.random()*3100+20,s=Math.random()<.5?-1:1,x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
  obstacles.push({x,z,r:Math.max(1.25,scale*.27),kind:'tree',hit:false});
  dummy.position.set(x,roadY(z)+scale*.18-.6,z);dummy.scale.set(scale*.24,scale*.43,scale*.24);dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
  dummy.position.set(x,roadY(z)+scale*.7-.6,z);dummy.scale.set(scale*.65,scale,scale*.65);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);}
 trunks.castShadow=true;crowns.castShadow=true;scene.add(trunks,crowns);
 const rocks=[];
-for(let i=0;i<125;i++){const z=25+Math.random()*3050,s=Math.random()<.5?-1:1,x=curve(z)+s*(7.8+Math.random()*10),r=.35+Math.random()*1.1;
+for(let i=0;i<125;i++){const z=25+Math.random()*3050,s=Math.random()<.5?-1:1,x=curve(z)+s*(4.1+Math.random()*2.2),r=.35+Math.random()*1.1;
  const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0x68747a));mesh.position.set(x,roadY(z)+r*.45,z);mesh.rotation.set(Math.random(),Math.random(),Math.random());mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
  rocks.push({x,z,r:r+.65,mesh,kind:'rock'});}
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
@@ -186,7 +186,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   state.z+=Math.max(0,state.speed*Math.cos(player.rotation.y)*dt);
   player.position.z=state.z;
   const off=Math.abs(player.position.x-curve(state.z));
-  const roadLimit=5.75;
+  const roadLimit=7.15;
   let collision=false;
   if(off>roadLimit){collision=true;const sign=Math.sign(player.position.x-curve(state.z));player.position.x=curve(state.z)+sign*roadLimit;state.speed=Math.max(0,state.speed-(off-roadLimit)*8*dt-7*dt);state.damage=Math.min(100,state.damage+dt*2);}
   // Proximity response: rocks are pushed aside; trees and rival cars absorb speed and deflect the car.
