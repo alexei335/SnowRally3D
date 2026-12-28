@@ -190,12 +190,12 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   let collision=false;
   if(off>roadLimit){collision=true;const sign=Math.sign(player.position.x-curve(state.z));player.position.x=curve(state.z)+sign*roadLimit;state.speed=Math.max(0,state.speed-(off-roadLimit)*8*dt-7*dt);state.damage=Math.min(100,state.damage+dt*2);}
   // Proximity response: rocks are pushed aside; trees and rival cars absorb speed and deflect the car.
-  for(const ob of rocks){if(Math.abs(ob.z-state.z)<ob.r+1.6&&Math.abs(ob.x-player.position.x)<ob.r+1.1){collision=true;ob.mesh.position.x+=Math.sign(player.position.x-ob.x||1)*Math.min(1.5,dt*3);state.speed=Math.max(0,state.speed-22*dt);state.damage=Math.min(100,state.damage+dt*5);}}
+  for(const ob of rocks){if(Math.abs(ob.z-state.z)<ob.r+1.6&&Math.abs(ob.x-player.position.x)<ob.r+1.1){collision=true;const shove=Math.sign(player.position.x-ob.x||1)*Math.min(1.5,dt*3);ob.mesh.position.x+=shove;ob.x+=shove;state.speed=Math.max(0,state.speed-22*dt);state.damage=Math.min(100,state.damage+dt*5);}}
   for(const ob of obstacles){if(Math.abs(ob.z-state.z)<ob.r+1.5&&Math.abs(ob.x-player.position.x)<ob.r+1.0){collision=true;player.position.x+=Math.sign(player.position.x-ob.x||1)*dt*2;state.speed=Math.max(0,state.speed-30*dt);state.damage=Math.min(100,state.damage+dt*6);}}
   for(const r of rivals){if(Math.abs(r.z-state.z)<3.2&&Math.abs(r.mesh.position.x-player.position.x)<2.1){collision=true;state.speed=Math.max(0,state.speed-34*dt);player.position.x+=Math.sign(player.position.x-r.mesh.position.x||1)*dt*2;}}
   player.position.y=roadY(state.z)+.08+Math.sin(state.z*.055)*.035+Math.abs(state.steer)*.04;
   // Front wheels only steer. Both front wheels receive the same angle; rear wheels remain straight.
-  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?state.steer*.42:0;w.tire.rotation.x-=state.speed*dt*2.4;}
+  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?state.steer*.42:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
   player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.045,4,dt);
   rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)+.08,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
   if(state.started)state.elapsed+=dt;
