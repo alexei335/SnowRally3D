@@ -85,7 +85,7 @@ let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
  if(!state.finished){const steerInput=(held.left?1:0)-(held.right?1:0);state.steer=THREE.MathUtils.damp(state.steer,steerInput,5,dt);const accel=held.gas?27:0,brake=held.brake?42:0;state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?0.34:1.8)*dt;if(held.handbrake)state.speed-=17*dt;state.speed=THREE.MathUtils.clamp(state.speed,0,62);
   const kmh=Math.round(state.speed*3.6);const yaw=state.steer*(.25+state.speed*.012)*(held.handbrake?1.55:1);player.rotation.y=THREE.MathUtils.damp(player.rotation.y,-yaw*.55,4,dt);
-  const lateral=state.steer*state.speed*(held.handbrake?1.1:.58);const targetX=curve(state.z);const x=player.position.x+lateral*dt;player.position.x=THREE.MathUtils.damp(x,targetX+state.steer*state.speed*.11,1.5,dt);state.z+=state.speed*dt;player.position.z=state.z;player.position.y=roadY(state.z)+.08+Math.sin(state.z*.06)*.025;
+  const lateral=-state.steer*state.speed*(held.handbrake?1.1:.58);const targetX=curve(state.z);const x=player.position.x+lateral*dt;player.position.x=THREE.MathUtils.damp(x,targetX+state.steer*state.speed*.11,1.5,dt);state.z+=state.speed*dt;player.position.z=state.z;player.position.y=roadY(state.z)+.08+Math.sin(state.z*.06)*.025;
   state.offroad=Math.abs(player.position.x-curve(state.z));
   let hit=false;
   if(state.offroad>6.0){hit=true;player.position.x=curve(state.z)+Math.sign(player.position.x-curve(state.z))*6.0;}
