@@ -24,6 +24,15 @@ sun.shadow.camera.near=1;sun.shadow.camera.far=350;sun.shadow.bias=-.0002;sun.sh
 const mat=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
 const snow=mat(0xe7f0f3),snowDark=mat(0xc5d5dc),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.35,.15);
 const rubber=mat(0x090d11,.98),glass=new THREE.MeshPhysicalMaterial({color:0x142b3b,roughness:.16,metalness:.28,clearcoat:.8});
+function makeRoadTexture(){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');
+ const img=ctx.createImageData(512,512);
+ for(let i=0;i<img.data.length;i+=4){const n=65+Math.random()*38;img.data[i]=n*.82;img.data[i+1]=n*.88;img.data[i+2]=n;img.data[i+3]=255;}
+ ctx.putImageData(img,0,0);
+ for(let i=0;i<180;i++){const x=Math.random()*512,y=Math.random()*512;ctx.strokeStyle=Math.random()>.5?'#18212855':'#aeb9bd30';ctx.lineWidth=Math.random()*2+.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*60,y+(Math.random()-.5)*18);ctx.stroke();}
+ const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
+}
+roadMat.map=makeRoadTexture();roadMat.needsUpdate=true;
 const black=mat(0x10151a,.65,.25),chrome=mat(0xaab8c0,.28,.8),lamp=new THREE.MeshStandardMaterial({color:0xfff1cc,emissive:0xffd98a,emissiveIntensity:1.6});
 const stageDefs=[
  {name:'СНЕЖНЫЙ ПЕРЕВАЛ',desc:'Горный серпантин · снег',curve:z=>Math.sin(z*.0025)*31+Math.sin(z*.0062)*8+Math.sin(z*.0008)*25,height:z=>2.1+Math.sin(z*.003)*2.1+Math.sin(z*.009)*.65,surface:'СНЕГ'},
