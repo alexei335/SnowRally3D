@@ -12,24 +12,26 @@
     <div id="stage-menu">
       <div class="menu-card">
         <div class="brand menu-brand">SNOW<span>RALLY</span><small>WINTER CHAMPIONSHIP</small></div>
-        <h1>ВЫБЕРИ ЭТАП</h1>
+        <h1>ВЫБЕРИ ЭТАП</h1><div class="selected-meta">ЭТАП: <b id="selected-stage">СНЕЖНЫЙ ПЕРЕВАЛ</b></div>
         <div class="stage-options">
           <button data-stage="0" class="selected"><b>01</b><span>СНЕЖНЫЙ ПЕРЕВАЛ</span><small>Извилистая горная дорога</small></button>
           <button data-stage="1"><b>02</b><span>ЛЕСНОЙ МАРШРУТ</span><small>Узкие повороты среди елей</small></button>
           <button data-stage="2"><b>03</b><span>ЛЕДЯНОЕ ПЛАТО</span><small>Быстрые дуги и скользкий лёд</small></button>
         </div>
-        <button id="start-race">НАЧАТЬ ЗАЕЗД</button>
+        <h2>АВТОМОБИЛЬ <span id="selected-car">ARCTIC R1</span></h2><div class="car-options"><button data-car="0" class="selected">01</button><button data-car="1" class="">02</button><button data-car="2" class="">03</button><button data-car="3" class="">04</button><button data-car="4" class="">05</button><button data-car="5" class="">06</button><button data-car="6" class="">07</button><button data-car="7" class="">08</button><button data-car="8" class="">09</button><button data-car="9" class="">10</button><button data-car="10" class="">11</button><button data-car="11" class="">12</button><button data-car="12" class="">13</button><button data-car="13" class="">14</button><button data-car="14" class="">15</button></div>
+        <button id="settings-open" class="menu-secondary">НАСТРОЙКИ</button><button id="start-race">НАЧАТЬ ЗАЕЗД</button>
       </div>
     </div>
     <div class="topline"><div class="brand">SNOW<span>RALLY</span><small> WINTER CHAMPIONSHIP</small></div><div class="stage">SNOW RALLY <b>·</b> 3D</div></div>
     <div class="stats"><div><strong id="speed">000</strong><small>КМ/Ч</small></div><div><strong id="gear">1</strong><small>ПЕРЕДАЧА</small></div><div><strong id="time">00:00.00</strong><small>ВРЕМЯ</small></div></div>
-    <div class="progress"><div id="progress"></div></div><div class="distance"><span>СТАРТ</span><b id="meters">0 / 3000 м</b><span>ФИНИШ</span></div>
+    <div class="progress"><div id="progress"></div></div><div class="damage-indicator">ПОВРЕЖДЕНИЯ <b id="damage">0%</b></div><div class="distance"><span>СТАРТ</span><b id="meters">0 / 3000 м</b><span>ФИНИШ</span></div>
     <div id="message">ГОТОВ К СТАРТУ</div>
     <div class="controls">
       <div class="steer"><button data-control="left">◀</button><button data-control="right">▶</button></div>
       <div class="pedals"><button data-control="brake" class="brake">ТОРМОЗ</button><button data-control="handbrake" class="hand">РУЧНИК</button><button data-control="gas" class="gas">ГАЗ</button></div>
     </div>
     <button id="restart">↻</button>
+    <div id="settings" class="hidden"><div class="settings-card"><h1>НАСТРОЙКИ</h1><label>КАЧЕСТВО ГРАФИКИ<select id="quality"><option value="high">Высокое</option><option value="medium" selected>Сбалансированное</option><option value="low">Производительность</option></select></label><label>ДАЛЬНОСТЬ КАМЕРЫ<input id="camera-distance" type="range" min="0" max="100" value="50"></label><label><input id="shadows" type="checkbox" checked> Динамические тени</label><label><input id="particles-toggle" type="checkbox" checked> Снег и частицы</label><button id="settings-close">ЗАКРЫТЬ</button></div></div>
     <div id="finish" class="hidden"><div class="finish-card"><small>ЭТАП ЗАВЕРШЁН</small><h1>ФИНИШ!</h1><p id="result"></p><button id="again">ПОВТОРИТЬ ЗАЕЗД</button></div></div>
   </div>
   <script type="module" src="/src/main.js"></script>
