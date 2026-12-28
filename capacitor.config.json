@@ -1,0 +1,6 @@
+{
+  "appId": "com.snowrally3d.game",
+  "appName": "Snow Rally 3D",
+  "webDir": "dist",
+  "bundledWebRuntime": false
+}
