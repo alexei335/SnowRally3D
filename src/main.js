@@ -35,7 +35,7 @@ function addSurfaceShader(material,kind='snow'){
  material.onBeforeCompile=(shader)=>{
   shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldN;');
   shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorldPos=worldPosition.xyz;\nvWorldN=normalize(mat3(modelMatrix)*objectNormal);');
-  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldN;\nfloat triNoise(vec3 p){return (sin(p.x*1.7+sin(p.z*1.1))*sin(p.y*1.4+p.z*.8)+sin(p.z*2.2+p.x*.6))*.25;}');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldN;\nfloat hash3(vec3 p){p=fract(p*.3183099+vec3(.1,.2,.3));p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}\n  float noise3(vec3 p){vec3 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(mix(hash3(i),hash3(i+vec3(1,0,0)),f.x),mix(hash3(i+vec3(0,1,0)),hash3(i+vec3(1,1,0)),f.x),f.y),mix(mix(hash3(i+vec3(0,0,1)),hash3(i+vec3(1,0,1)),f.x),mix(hash3(i+vec3(0,1,1)),hash3(i+vec3(1,1,1)),f.x),f.y),f.z);}\n  float triNoise(vec3 p){float n=0.0,a=.5;for(int i=0;i<4;i++){n+=(noise3(p)-.5)*a;p*=2.03;a*=.5;}return n;}');
   const base=kind==='rock'?'vec3(0.22,0.27,0.30)':'vec3(0.72,0.81,0.85)';
   const detail=kind==='rock'?'vec3(0.34,0.38,0.40)':'vec3(0.91,0.96,0.98)';
   shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
@@ -124,7 +124,8 @@ function terrainY(x,z){
  const fade=THREE.MathUtils.clamp(d/30,0,1);
  const broad=Math.sin(z*.004+x*.006)*1.15+Math.sin(z*.011-x*.009)*.42+Math.cos(x*.018+z*.002)*.72;
  const ridges=Math.sin(x*.035+z*.006)*.34+Math.cos(x*.052-z*.009)*.22;
- const microRidge=Math.pow(Math.max(0.0,Math.sin(x*.11+z*.017)),3.0)*.20+Math.pow(Math.max(0.0,Math.cos(x*.073-z*.021)),5.0)*.16;\n const relief=roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges+microRidge*fade;
+ const microRidge=Math.pow(Math.max(0.0,Math.sin(x*.11+z*.017)),3.0)*.20+Math.pow(Math.max(0.0,Math.cos(x*.073-z*.021)),5.0)*.16;
+ const relief=roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges+microRidge*fade;
  return Math.min(roadY(z)-.34,relief);
 }
 function createTerrainGeometry(){
@@ -338,14 +339,11 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const surface=activeStage().surface;
   const gripBase=surface==='ЛЁД'?.43:surface==='ГРУНТ'?.78:surface==='КАМНИ'?.66:.92;
   const throttle=held.gas?1:0,braking=held.brake?1:0;
-  state.speed+=throttle*(10.5*stats.power/stats.weight)*dt;
-  if(braking)state.speed-=Math.min(state.speed,24*dt);
-  state.speed-=state.speed*(.11+(held.handbrake?.22:0))*dt;
-  if(held.handbrake)state.speed=Math.max(0,state.speed-5*dt);
-  state.speed=THREE.MathUtils.clamp(state.speed,0,58);
-  const steerAngle=state.steer*.48;\n  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;\n  // Dynamic bicycle model: front/rear axle slip angles, load transfer and a friction-limited tire force.\n  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;\n  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;\n  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;\n  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);\n  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer)*.5;\n  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer)*.5;\n  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;\n  const rearSlip=Math.atan2(vy-lr*r,vx);\n  const cf=61000,cr=66000;\n  let fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);\n  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);\n  if(held.handbrake)fyRear*=.34;\n  const lateralAccel=(fyFront+fyRear)/mass-vx*r;\n  const yawAccel=(lf*fyFront-lr*fyRear)/iz;\n  state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);\n  state.lateralVelocity+=lateralAccel*dt;\n  state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);\n  state.yaw+=state.yawRate*dt;
+  const steerAngle=state.steer*.48;
+  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;\n  // Dynamic bicycle model: front/rear axle slip angles, load transfer and a friction-limited tire force.\n  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;\n  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;\n  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;\n  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);\n  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer)*.5;\n  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer)*.5;\n  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;\n  const rearSlip=Math.atan2(vy-lr*r,vx);\n  const cf=61000,cr=66000;\n  let fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);\n  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);\n  if(held.handbrake)fyRear*=.34;\n  const lateralAccel=(fyFront+fyRear)/mass-vx*r;\n  const yawAccel=(lf*fyFront-lr*fyRear)/iz;\n  state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);\n  state.lateralVelocity+=lateralAccel*dt;\n  state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);\n  state.yaw+=state.yawRate*dt;
   const prevX=player.position.x,prevZ=player.position.z;
-  const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;\n  const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
+  const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;
+  const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
   player.position.x+=dx;player.position.z+=dz;state.z=player.position.z;
   let collision=false;
   const off=Math.abs(player.position.x-curve(state.z));
