@@ -22,6 +22,30 @@ sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1536,15
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;
 sun.shadow.camera.near=1;sun.shadow.camera.far=350;sun.shadow.bias=-.0002;sun.shadow.normalBias=.025;scene.add(sun);
 const mat=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
+// World-space triplanar snow/rock detail and view-angle Fresnel sheen.
+function addSurfaceShader(material,kind='snow'){
+ material.onBeforeCompile=(shader)=>{
+  shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldN;');
+  shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvWorldPos=worldPosition.xyz;\nvWorldN=normalize(mat3(modelMatrix)*objectNormal);');
+  shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vWorldPos;\nvarying vec3 vWorldN;\nfloat triNoise(vec3 p){return (sin(p.x*1.7+sin(p.z*1.1))*sin(p.y*1.4+p.z*.8)+sin(p.z*2.2+p.x*.6))*.25;}');
+  const base=kind==='rock'?'vec3(0.22,0.27,0.30)':'vec3(0.72,0.81,0.85)';
+  const detail=kind==='rock'?'vec3(0.34,0.38,0.40)':'vec3(0.91,0.96,0.98)';
+  shader.fragmentShader=shader.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
+   vec3 tn=abs(normalize(vWorldN)); tn=pow(tn,vec3(4.0)); tn/=max(dot(tn,vec3(1.0)),0.0001);
+   vec3 pX=vWorldPos.zy*0.075; vec3 pY=vWorldPos.xz*0.075; vec3 pZ=vWorldPos.xy*0.075;
+   float nX=triNoise(vec3(pX.x,0.0,pX.y)); float nY=triNoise(vec3(pY.x,0.0,pY.y)); float nZ=triNoise(vec3(pZ.x,0.0,pZ.y));
+   float grain=nX*tn.x+nY*tn.y+nZ*tn.z;
+   vec3 triColor=mix(${base},${detail},clamp(0.48+grain*0.42,0.0,1.0));
+   diffuseColor.rgb*=triColor/${base};
+  `);
+  shader.fragmentShader=shader.fragmentShader.replace('#include <output_fragment>',`float fresnelEdge=pow(1.0-max(dot(normalize(vWorldN),normalize(cameraPosition-vWorldPos)),0.0),5.0);
+   outgoingLight=mix(outgoingLight,vec3(0.58,0.76,0.84),fresnelEdge*${kind==='snow'?'0.34':'0.22'});
+   #include <output_fragment>`);
+ };
+ material.needsUpdate=true;
+}
+addSurfaceShader(snow,'snow');addSurfaceShader(snowDark,'snow');addSurfaceShader(roadMat,'rock');addSurfaceShader(iceMat,'snow');
+
 const snow=mat(0xe7f0f3),snowDark=mat(0xc5d5dc),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.35,.15);
 const rubber=mat(0x090d11,.98),glass=new THREE.MeshPhysicalMaterial({color:0x142b3b,roughness:.16,metalness:.28,clearcoat:.8});
 function makeRoadTexture(){
@@ -51,8 +75,18 @@ const carDefs=[
 const activeStage=()=>stageDefs[selectedStage];
 const curve=z=>activeStage().curve(z);
 const roadY=z=>activeStage().height(z);
-const ground=new THREE.Mesh(new THREE.PlaneGeometry(1500,3600),snow);
-ground.rotation.x=-Math.PI/2;ground.position.set(0,-1,1500);ground.receiveShadow=true;scene.add(ground);
+function terrainY(x,z){
+ const c=curve(z),d=Math.abs(x-c);
+ const broad=Math.sin(z*.004+x*.006)*2.1+Math.sin(z*.011-x*.009)*.8+Math.cos(x*.018+z*.002)*1.25;
+ const ridges=Math.sin(x*.035+z*.006)*.65+Math.cos(x*.052-z*.009)*.38;
+ const shoulder=Math.max(0,1-d/24)*(.25+Math.sin(z*.018)*.16);
+ return -1.05+broad+ridges+shoulder;
+}
+const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);terrainGeo.rotateX(-Math.PI/2);
+const tp=terrainGeo.attributes.position;
+for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i)+1800;tp.setY(i,terrainY(x,z));}
+terrainGeo.computeVertexNormals();
+const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=0;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 
 let roadGroup=null;
 function buildRoad(){
@@ -72,7 +106,7 @@ buildRoad();
 // Uneven banks and distant mountain silhouettes.
 const bankGeo=new THREE.PlaneGeometry(260,3300,80,240);bankGeo.rotateX(-Math.PI/2);
 const bp=bankGeo.attributes.position;
-for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i);bp.setY(i,-.6+Math.sin(z*.025+x*.04)*.35+Math.sin(z*.008)*.6);}
+for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}
 bankGeo.computeVertexNormals();const banks=new THREE.Mesh(bankGeo,snowDark);banks.position.set(0,-.25,1500);banks.receiveShadow=true;scene.add(banks);
 const mountainMat=mat(0x91a6b1),mountainSnow=mat(0xe6edf0);
 for(let i=0;i<38;i++){const h=70+Math.random()*115,r=45+Math.random()*65,z=-100+Math.random()*3400,s=Math.random()<.5?-1:1;
@@ -84,11 +118,11 @@ for(let i=0;i<38;i++){const h=70+Math.random()*115,r=45+Math.random()*65,z=-100+
 const treeGeo=new THREE.ConeGeometry(1,1,7),trunkGeo=new THREE.CylinderGeometry(.13,.21,1.2,6);
 const treeMat=mat(0x29434a),trunkMat=mat(0x584b40),dummy=new THREE.Object3D();
 const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
-const obstacles=[];
+const obstacles=[];\nconst rocks=[];
 for(let i=0;i<520;i++){
  const z=Math.random()*3100+20,s=Math.random()<.5?-1:1;
  const x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
- const groundY=-.78+Math.sin(z*.025+x*.04)*.35+Math.sin(z*.008)*.6;
+ const groundY=terrainY(x,z);
  obstacles.push({x,z,r:Math.max(.75,scale*.19),kind:'tree',hit:false});
  // Trunk starts at the snow surface; crown overlaps its top instead of floating above it.
  dummy.position.set(x,groundY+scale*.42,z);
@@ -129,10 +163,17 @@ let player=makeCar(selectedCar);player.position.set(curve(5),roadY(5)+.08,5);sce
 const rivals=[];
 for(let n=0;n<3;n++){const mesh=makeCar((n*4+2)%carDefs.length);mesh.scale.setScalar(.92);scene.add(mesh);rivals.push({mesh,z:65+n*42,phase:n*2.2,speed:27+n*3});}
 
-const particles=new THREE.BufferGeometry(),particlePositions=new Float32Array(500*3);
-for(let i=0;i<500;i++){particlePositions[i*3]=(Math.random()-.5)*90;particlePositions[i*3+1]=Math.random()*30;particlePositions[i*3+2]=Math.random()*120;}
-particles.setAttribute('position',new THREE.BufferAttribute(particlePositions,3));
-const flakes=new THREE.Points(particles,new THREE.PointsMaterial({color:0xffffff,size:.18,transparent:true,opacity:.65}));scene.add(flakes);
+// GPU-driven snow: vertex shader animates falling flakes; CPU only updates one time uniform.
+const particles=new THREE.BufferGeometry(),particlePositions=new Float32Array(900*3),particleSeeds=new Float32Array(900);
+for(let i=0;i<900;i++){particlePositions[i*3]=(Math.random()-.5)*100;particlePositions[i*3+1]=Math.random()*34;particlePositions[i*3+2]=(Math.random()-.5)*120;particleSeeds[i]=Math.random()*40;}
+particles.setAttribute('position',new THREE.BufferAttribute(particlePositions,3));particles.setAttribute('aSeed',new THREE.BufferAttribute(particleSeeds,1));
+const snowUniforms={uTime:{value:0}};
+const snowParticleMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:snowUniforms,vertexShader:`
+ uniform float uTime;attribute float aSeed;varying float vAlpha;
+ void main(){vec3 p=position;p.y=mod(p.y-uTime*(5.0+mod(aSeed,4.0))+aSeed,36.0)-2.0;p.x+=sin(uTime*.7+aSeed)*.8;
+ vec4 mv=modelViewMatrix*vec4(p,1.0);gl_Position=projectionMatrix*mv;gl_PointSize=clamp(2.4*(30.0/-mv.z),1.0,4.0);vAlpha=.48+mod(aSeed,10.0)*.035;}
+`,fragmentShader:`varying float vAlpha;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(0.91,0.97,1.0,(1.0-smoothstep(.22,.5,r))*vAlpha);}`});
+const flakes=new THREE.Points(particles,snowParticleMat);scene.add(flakes);
 
 const state={z:5,speed:0,steer:0,elapsed:0,finished:false,started:false,offroad:0,damage:0};
 const held={left:false,right:false,gas:false,brake:false,handbrake:false};
@@ -234,7 +275,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
  const target=player.position.clone().add(new THREE.Vector3(0,1.0,7).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y));
  camera.lookAt(target);
  flakes.position.set(player.position.x,player.position.y+5,player.position.z+20);
- const p=flakes.geometry.attributes.position;for(let i=0;i<p.count;i++){p.array[i*3+1]-=dt*7;if(p.array[i*3+1]<-2)p.array[i*3+1]=30;}p.needsUpdate=true;
+ snowUniforms.uTime.value=now/1000;
  renderer.render(scene,camera);
 }
 requestAnimationFrame(frame);
