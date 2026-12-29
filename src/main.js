@@ -118,7 +118,8 @@ for(let i=0;i<38;i++){const h=70+Math.random()*115,r=45+Math.random()*65,z=-100+
 const treeGeo=new THREE.ConeGeometry(1,1,7),trunkGeo=new THREE.CylinderGeometry(.13,.21,1.2,6);
 const treeMat=mat(0x29434a),trunkMat=mat(0x584b40),dummy=new THREE.Object3D();
 const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
-const obstacles=[];\nconst rocks=[];
+const obstacles=[];
+const rocks=[];
 for(let i=0;i<520;i++){
  const z=Math.random()*3100+20,s=Math.random()<.5?-1:1;
  const x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
