@@ -305,7 +305,7 @@ function makeDetailedCar(index){
    const mats=Array.isArray(o.material)?o.material:[o.material];
    const tinted=mats.map(source=>{
     const material=source.clone(),name=(source.name||o.name||'').toLowerCase();
-    if(!/glass|window|tire|rubber|wheel|rim|lamp|light|chrome|metal|grille|interior|brake/.test(name)){
+    if(material.color&&!/glass|window|tire|rubber|wheel|rim|lamp|light|chrome|metal|grille|interior|brake/.test(name)){
      material.color.multiply(new THREE.Color(d[1]));
      if('roughness' in material)material.roughness=Math.min(material.roughness,.48);
      if('metalness' in material)material.metalness=Math.max(material.metalness,.12);
@@ -323,11 +323,12 @@ function makeDetailedCar(index){
   const pos=new THREE.Vector3();wheel.getWorldPosition(pos);car.worldToLocal(pos);
   wheels.push({pivot,tire:wheel,x:pos.x,z:pos.z});
  }
+ if(wheels.length!==4)return null;
  car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0],detailedModel:true};
  return car;
 }
 function makeCar(index){
- if(rallyModelTemplate)return makeDetailedCar(index);
+ if(rallyModelTemplate){const detailed=makeDetailedCar(index);if(detailed)return detailed;}
  const d=carDefs[index],paint=new THREE.MeshPhysicalMaterial({color:d[1],roughness:.34,metalness:.22,clearcoat:.82,clearcoatRoughness:.22}),trim=mat(0x171d22,.48,.28),stripe=mat(index%2?0xf0f4f4:0x151d25,.4,.24),car=new THREE.Group();
  const style=index%5,wide=[1.82,1.94,2.02,1.88,2.08][style],len=[3.92,4.28,4.48,4.08,4.62][style];
  const wheelZ=len*.335,roofWidth=wide*[.72,.76,.70,.78,.74][style],roofLength=len*[.36,.39,.34,.38,.42][style];
