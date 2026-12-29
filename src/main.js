@@ -133,6 +133,10 @@ function refreshPhotoMaterials(){
  else if(surface==='ГРУНТ')applyPhotoSet(roadMat,'dirt',6.5,1500);
  else if(surface==='КАМНИ')applyPhotoSet(roadMat,'rock',6.5,1500);
  else applyPhotoSet(roadMat,'ice',6.5,1500);
+ if(surface==='СНЕГ')applyPhotoSet(rutMat,'packedSnow',6.5,1500);
+ else if(surface==='ГРУНТ')applyPhotoSet(rutMat,'dirt',6.5,1500);
+ else if(surface==='КАМНИ')applyPhotoSet(rutMat,'rock',6.5,1500);
+ else applyPhotoSet(rutMat,'ice',6.5,1500);
  applyPhotoSet(iceMat,'ice',130,1650);
 }
 for(const [setName,asset] of Object.entries(photoAssetDefs)){
