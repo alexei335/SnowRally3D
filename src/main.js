@@ -251,6 +251,8 @@ function bindControl(btn){
 document.querySelectorAll('[data-control]').forEach(bindControl);
 addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')held.right=true;if(e.code==='ArrowUp'||e.code==='KeyW')held.gas=true;if(e.code==='ArrowDown'||e.code==='KeyS')held.brake=true;if(e.code==='Space')held.handbrake=true;state.started=true;});
 addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')held.right=false;if(e.code==='ArrowUp'||e.code==='KeyW')held.gas=false;if(e.code==='ArrowDown'||e.code==='KeyS')held.brake=false;if(e.code==='Space')held.handbrake=false;});
+const clearControls=()=>{for(const key of Object.keys(held))held[key]=false;document.querySelectorAll('[data-control]').forEach(b=>b.classList.remove('active'));};
+addEventListener('blur',clearControls);document.addEventListener('visibilitychange',()=>{if(document.hidden)clearControls();});
 function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60),c=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');}
 function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);ui('#selected-car').textContent=carDefs[i][0];document.querySelectorAll('[data-car]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.car)===i));}
 function trackHeading(z){return Math.atan2(curve(z+1)-curve(z-1),2);}
@@ -272,7 +274,7 @@ function selectStage(n){
  for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1;dummy.position.set(curve(z)+side*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}
  posts.instanceMatrix.needsUpdate=true;
  const bp=banks.geometry.attributes.position;for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}bp.needsUpdate=true;banks.geometry.computeVertexNormals();
- state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;
+ state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;player.position.set(curve(state.z),roadY(state.z)+.08,state.z);
  ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));
 }
 document.querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>selectStage(Number(b.dataset.stage))));
@@ -320,6 +322,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   state.yaw+=yawRate*dt;
   const lateralTarget=state.steer*state.speed*(held.handbrake?.30:.075);
   state.lateralVelocity=THREE.MathUtils.damp(state.lateralVelocity,lateralTarget,held.handbrake?1.25:gripBase*4.2,dt);
+  const prevX=player.position.x,prevZ=player.position.z;
   const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;
   const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
   player.position.x+=dx;player.position.z+=dz;state.z=player.position.z;
@@ -334,12 +337,14 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   // Solid circular obstacle contacts. Impacts push the car out instead of letting it pass through.
   state.impactCooldown=Math.max(0,state.impactCooldown-dt);
   const resolveStatic=(ob,impact)=> {
-   const ox=player.position.x-ob.x,oz=player.position.z-ob.z;
+   const sx=player.position.x-prevX,sz=player.position.z-prevZ,segLen=sx*sx+sz*sz;
+   const t=segLen>.0001?THREE.MathUtils.clamp(((ob.x-prevX)*sx+(ob.z-prevZ)*sz)/segLen,0,1):1;
+   const closestX=prevX+sx*t,closestZ=prevZ+sz*t,ox=closestX-ob.x,oz=closestZ-ob.z;
    const minDist=ob.r+1.05,dist=Math.hypot(ox,oz);
    if(dist<minDist){
     collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0,penetration=minDist-dist;
-    player.position.x+=nx*(penetration+.025);player.position.z+=nz*(penetration+.025);state.z=player.position.z;
-    const closing=Math.max(0,state.speed*(nx*Math.sin(state.yaw)+nz*Math.cos(state.yaw)));
+    player.position.x=closestX+nx*(penetration+.06);player.position.z=closestZ+nz*(penetration+.06);state.z=player.position.z;
+    const closing=Math.max(0,-state.speed*(nx*Math.sin(state.yaw)+nz*Math.cos(state.yaw)));
     state.speed=Math.max(0,state.speed-impact*closing*.72);
     state.lateralVelocity+=nx*Math.min(5,impact*2.2);
     if(state.impactCooldown===0){state.damage=Math.min(100,state.damage+Math.max(2,closing*impact*.42));state.impactCooldown=.35;}
