@@ -114,12 +114,14 @@ const photoAssetDefs={
 };
 function applyPhotoSet(material,setName,rx,ry){
  const set=photoSets[setName];
+ if(material.userData.photoTextureClones)for(const old of material.userData.photoTextureClones)old.dispose();
+ material.userData.photoTextureClones=[];
  for(const [key,prop] of [['diff','map'],['normal','normalMap'],['rough','roughnessMap'],['ao','aoMap']]){
   if(!set[key])continue;
   const tex=set[key].clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);
   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   tex.colorSpace=key==='diff'?THREE.SRGBColorSpace:THREE.NoColorSpace;
-  material[prop]=tex;
+  material[prop]=tex;material.userData.photoTextureClones.push(tex);
  }
  if(set.normal)material.normalScale.set(.52,.52);
  material.needsUpdate=true;
