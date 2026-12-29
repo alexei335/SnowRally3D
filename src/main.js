@@ -116,11 +116,11 @@ const photoLoader=new THREE.TextureLoader();
 photoLoader.setCrossOrigin('anonymous');
 const photoSets={snow:{},packedSnow:{},dirt:{},rock:{},ice:{}};
 const photoAssetDefs={
- snow:{base:'snow_01',res:'2k'},
+ snow:{base:'snow_02',res:'2k'},
  packedSnow:{base:'snow_floor',res:'2k'},
  dirt:{base:'dirt',res:'1k'},
  rock:{base:'rocks_ground_02',res:'1k'},
- ice:{base:'snow_02',res:'1k'}
+ ice:{base:'snow_01',res:'1k'}
 };
 function applyPhotoSet(material,setName){
  const set=photoSets[setName];
