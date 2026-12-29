@@ -38,12 +38,18 @@ jobs:
       - name: Download CC0 photogrammetry PBR textures
         run: |
           mkdir -p public/assets/pbr
+          UA="SnowRally3D/0.3 (https://github.com/alexei335/SnowRally3D; Android game)"
           for asset in snow_01 snow_floor dirt rocks_ground_02 snow_02; do
-            for map in diff nor_gl rough ao; do
-              file="${asset}_${map}_2k.jpg"
+            curl --fail --location --retry 3 --silent --show-error \
+              --user-agent "$UA" "https://api.polyhaven.com/files/$asset" \
+              --output "/tmp/$asset-pbr.json"
+            for pair in "diff:Diffuse" "nor_gl:nor_gl" "rough:Rough" "ao:AO"; do
+              suffix="${pair%%:*}"
+              channel="${pair#*:}"
+              url="$(jq -r --arg channel "$channel" '.[$channel]["2k"].jpg.url // empty' "/tmp/$asset-pbr.json")"
+              test -n "$url"
               curl --fail --location --retry 3 --silent --show-error \
-                "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${asset}/${file}" \
-                --output "public/assets/pbr/${file}"
+                --output "public/assets/pbr/${asset}_${suffix}_2k.jpg" "$url"
             done
           done
       - name: Build web game
