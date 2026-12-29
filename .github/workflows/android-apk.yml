@@ -40,16 +40,18 @@ jobs:
           mkdir -p public/assets/pbr
           UA="SnowRally3D/0.3 (https://github.com/alexei335/SnowRally3D; Android game)"
           for asset in snow_01 snow_floor dirt rocks_ground_02 snow_02; do
+            resolution=1k
+            if [[ "$asset" == "snow_01" || "$asset" == "snow_floor" ]]; then resolution=2k; fi
             curl --fail --location --retry 3 --silent --show-error \
               --user-agent "$UA" "https://api.polyhaven.com/files/$asset" \
               --output "/tmp/$asset-pbr.json"
             for pair in "diff:Diffuse" "nor_gl:nor_gl" "rough:Rough" "ao:AO"; do
               suffix="${pair%%:*}"
               channel="${pair#*:}"
-              url="$(jq -r --arg channel "$channel" '.[$channel]["2k"].jpg.url // empty' "/tmp/$asset-pbr.json")"
+              url="$(jq -r --arg channel "$channel" --arg resolution "$resolution" '.[$channel][$resolution].jpg.url // empty' "/tmp/$asset-pbr.json")"
               test -n "$url"
               curl --fail --location --retry 3 --silent --show-error \
-                --output "public/assets/pbr/${asset}_${suffix}_2k.jpg" "$url"
+                --output "public/assets/pbr/${asset}_${suffix}_${resolution}.jpg" "$url"
             done
           done
           mkdir -p public/assets/hdri
