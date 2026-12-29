@@ -163,7 +163,7 @@ for(let i=0;i<520;i++){
  const z=Math.random()*3100+20,side=Math.random()<.5?-1:1,offset=8.4+Math.random()*2.8;
  const x=curve(z)+side*offset,scale=2.8+Math.random()*7;
  const groundY=terrainY(x,z);
- obstacles.push({x,z,r:.34,kind:'tree',hit:false,side,offset,scale});
+ obstacles.push({x,z,r:scale*.052,kind:'tree',hit:false,side,offset,scale});
  // Trunk starts at the snow surface; crown overlaps its top instead of floating above it.
  dummy.position.set(x,groundY+scale*.42,z);
  dummy.scale.set(scale*.24,scale*.70,scale*.24);
