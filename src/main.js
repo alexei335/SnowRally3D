@@ -229,7 +229,7 @@ function makeCar(index){
  car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0]};
  car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});return car;
 }
-let player=makeCar(selectedCar);player.position.set(curve(5),roadY(5)+.08,5);scene.add(player);
+let player=makeCar(selectedCar);player.position.set(curve(5),roadY(5)-.165,5);scene.add(player);
 const rivals=[];
 for(let n=0;n<3;n++){const mesh=makeCar((n*4+2)%carDefs.length);mesh.scale.setScalar(.92);scene.add(mesh);rivals.push({mesh,z:65+n*42,phase:n*2.2,speed:27+n*3});}
 
@@ -265,7 +265,7 @@ addEventListener('blur',clearControls);document.addEventListener('visibilitychan
 function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60),c=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');}
 function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);ui('#selected-car').textContent=carDefs[i][0];document.querySelectorAll('[data-car]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.car)===i));}
 function trackHeading(z){return Math.atan2(curve(z+1)-curve(z-1),2);}
-function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)+.08,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
+function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)-.165,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
 function selectStage(n){
  selectedStage=n;buildRoad();
  ground.geometry.dispose();ground.geometry=createTerrainGeometry();
@@ -283,7 +283,7 @@ function selectStage(n){
  for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)+side*7.8;markers[i*2+j].x=x;dummy.position.set(x,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}
  posts.instanceMatrix.needsUpdate=true;
  const bp=banks.geometry.attributes.position;for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}bp.needsUpdate=true;banks.geometry.computeVertexNormals();
- state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;player.position.set(curve(state.z),roadY(state.z)+.08,state.z);
+ state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;player.position.set(curve(state.z),roadY(state.z)-.165,state.z);
  ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));
 }
 document.querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>selectStage(Number(b.dataset.stage))));
@@ -367,13 +367,13 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
    if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.02);player.position.z+=nz*(minDist-dist+.02);state.z=player.position.z;state.speed=Math.max(0,state.speed-8*dt);state.lateralVelocity+=nx*2;}
   }
   player.rotation.y=state.yaw;
-  const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.12:roadY(state.z)+.08;
+  const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.165:roadY(state.z)-.165;
   player.position.y=THREE.MathUtils.damp(player.position.y,targetSurfaceY,11,dt)+Math.sin(state.z*.055)*.025+Math.abs(state.steer)*.025;
   // The two front wheels steer together; rear wheels stay aligned with the chassis.
   for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?steerAngle:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
   player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.065,4,dt);
   const kmh=Math.round(state.speed*3.6);
-  rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)+.08,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
+  rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)-.165,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
   if(state.started)state.elapsed+=dt;
   messageEl.textContent=collision?'КОНТАКТ / ПОВРЕЖДЕНИЯ':state.started?'ДЕРЖИ ТРАЕКТОРИЮ':'ВЫБЕРИ ЭТАП';
   speedEl.textContent=String(kmh).padStart(3,'0');ui('#gear').textContent=String(Math.max(1,Math.min(6,Math.floor(kmh/32)+1)));
