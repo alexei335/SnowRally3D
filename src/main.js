@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import './style.css';
 
 const root=document.querySelector('#game');
@@ -292,7 +293,41 @@ const markers=[];
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
 for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)+side*7.8;markers.push({x,z,r:.16});dummy.position.set(x,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 
+let rallyModelTemplate=null;
+function makeDetailedCar(index){
+ const d=carDefs[index],car=new THREE.Group(),model=rallyModelTemplate.clone(true);
+ model.position.y=.165;car.add(model);car.updateMatrixWorld(true);
+ const nodes={};
+ model.traverse(o=>{
+  if(o.name)nodes[o.name]=o;
+  if(o.isMesh){
+   o.castShadow=true;o.receiveShadow=true;
+   const mats=Array.isArray(o.material)?o.material:[o.material];
+   const tinted=mats.map(source=>{
+    const material=source.clone(),name=(source.name||o.name||'').toLowerCase();
+    if(!/glass|window|tire|rubber|wheel|rim|lamp|light|chrome|metal|grille|interior|brake/.test(name)){
+     material.color.multiply(new THREE.Color(d[1]));
+     if('roughness' in material)material.roughness=Math.min(material.roughness,.48);
+     if('metalness' in material)material.metalness=Math.max(material.metalness,.12);
+    }
+    return material;
+   });
+   o.material=Array.isArray(o.material)?tinted:tinted[0];
+  }
+ });
+ const wheels=[];
+ for(const suffix of ['FL','FR','RL','RR']){
+  const wheel=nodes['wheel_'+suffix];
+  if(!wheel)continue;
+  const front=suffix[0]==='F',pivot=front?(nodes['steer_'+suffix]||wheel):wheel;
+  const pos=new THREE.Vector3();wheel.getWorldPosition(pos);car.worldToLocal(pos);
+  wheels.push({pivot,tire:wheel,x:pos.x,z:pos.z});
+ }
+ car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0],detailedModel:true};
+ return car;
+}
 function makeCar(index){
+ if(rallyModelTemplate)return makeDetailedCar(index);
  const d=carDefs[index],paint=new THREE.MeshPhysicalMaterial({color:d[1],roughness:.34,metalness:.22,clearcoat:.82,clearcoatRoughness:.22}),trim=mat(0x171d22,.48,.28),stripe=mat(index%2?0xf0f4f4:0x151d25,.4,.24),car=new THREE.Group();
  const style=index%5,wide=[1.82,1.94,2.02,1.88,2.08][style],len=[3.92,4.28,4.48,4.08,4.62][style];
  const wheelZ=len*.335,roofWidth=wide*[.72,.76,.70,.78,.74][style],roofLength=len*[.36,.39,.34,.38,.42][style];
@@ -346,7 +381,20 @@ function makeCar(index){
 }
 let player=makeCar(selectedCar);player.position.set(curve(5),roadY(5)-.165,5);scene.add(player);
 const rivals=[];
-for(let n=0;n<3;n++){const mesh=makeCar((n*4+2)%carDefs.length);mesh.scale.setScalar(.92);scene.add(mesh);rivals.push({mesh,z:65+n*42,phase:n*2.2,speed:27+n*3});}
+for(let n=0;n<3;n++){const mesh=makeCar((n*4+2)%carDefs.length);mesh.scale.setScalar(.92);scene.add(mesh);rivals.push({mesh,carIndex:(n*4+2)%carDefs.length,z:65+n*42,phase:n*2.2,speed:27+n*3});}
+
+function replaceCarWithDetailedModel(old,index){
+ const parent=old.parent,next=makeCar(index);
+ next.position.copy(old.position);next.rotation.copy(old.rotation);next.scale.copy(old.scale);
+ if(parent){parent.add(next);parent.remove(old);}
+ return next;
+}
+const rallyModelLoader=new GLTFLoader();
+rallyModelLoader.load('/assets/models/rally-car-lod0.glb',gltf=>{
+ rallyModelTemplate=gltf.scene;
+ player=replaceCarWithDetailedModel(player,selectedCar);
+ rivals.forEach(r=>{r.mesh=replaceCarWithDetailedModel(r.mesh,r.carIndex);});
+},undefined,()=>{});
 
 // GPU-driven snow: vertex shader animates falling flakes; CPU only updates one time uniform.
 const particles=new THREE.BufferGeometry(),particlePositions=new Float32Array(900*3),particleSeeds=new Float32Array(900);
