@@ -293,9 +293,9 @@ const markers=[];
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
 for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)+side*7.8;markers.push({x,z,r:.16});dummy.position.set(x,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 
-let rallyModelTemplate=null;
-function makeDetailedCar(index){
- const d=carDefs[index],car=new THREE.Group(),model=rallyModelTemplate.clone(true);
+let rallyModelTemplate=null,rallyModelLod1=null;
+function makeDetailedCar(index,template=rallyModelTemplate){
+ const d=carDefs[index],car=new THREE.Group(),model=template.clone(true);
  const silhouettes=[[1,1,1],[1.045,.98,.96],[.97,1.04,1.07],[1.075,.96,1.035],[.94,1.08,.93]],shape=silhouettes[index%silhouettes.length];
  model.scale.set(shape[0],shape[1],shape[2]);model.position.y=.165;car.add(model);car.updateMatrixWorld(true);
  const nodes={};
@@ -328,8 +328,9 @@ function makeDetailedCar(index){
  car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0],detailedModel:true};
  return car;
 }
-function makeCar(index){
- if(rallyModelTemplate){const detailed=makeDetailedCar(index);if(detailed)return detailed;}
+function makeCar(index,lowDetail=false){
+ const template=lowDetail?(rallyModelLod1||rallyModelTemplate):rallyModelTemplate;
+ if(template){const detailed=makeDetailedCar(index,template);if(detailed)return detailed;}
  const d=carDefs[index],paint=new THREE.MeshPhysicalMaterial({color:d[1],roughness:.34,metalness:.22,clearcoat:.82,clearcoatRoughness:.22}),trim=mat(0x171d22,.48,.28),stripe=mat(index%2?0xf0f4f4:0x151d25,.4,.24),car=new THREE.Group();
  const style=index%5,wide=[1.82,1.94,2.02,1.88,2.08][style],len=[3.92,4.28,4.48,4.08,4.62][style];
  const wheelZ=len*.335,roofWidth=wide*[.72,.76,.70,.78,.74][style],roofLength=len*[.36,.39,.34,.38,.42][style];
@@ -385,8 +386,8 @@ let player=makeCar(selectedCar);player.position.set(curve(5),roadY(5)-.165,5);sc
 const rivals=[];
 for(let n=0;n<3;n++){const mesh=makeCar((n*4+2)%carDefs.length);mesh.scale.setScalar(.92);scene.add(mesh);rivals.push({mesh,carIndex:(n*4+2)%carDefs.length,z:65+n*42,phase:n*2.2,speed:27+n*3});}
 
-function replaceCarWithDetailedModel(old,index){
- const parent=old.parent,next=makeCar(index);
+function replaceCarWithDetailedModel(old,index,lowDetail=false){
+ const parent=old.parent,next=makeCar(index,lowDetail);
  next.position.copy(old.position);next.rotation.copy(old.rotation);next.scale.copy(old.scale);
  if(parent){parent.add(next);parent.remove(old);}
  return next;
@@ -394,8 +395,12 @@ function replaceCarWithDetailedModel(old,index){
 const rallyModelLoader=new GLTFLoader();
 rallyModelLoader.load('/assets/models/rally-car-lod0.glb',gltf=>{
  rallyModelTemplate=gltf.scene;
- player=replaceCarWithDetailedModel(player,selectedCar);
- rivals.forEach(r=>{r.mesh=replaceCarWithDetailedModel(r.mesh,r.carIndex);});
+ player=replaceCarWithDetailedModel(player,selectedCar,false);
+ const rivalLoader=new GLTFLoader();
+ rivalLoader.load('/assets/models/rally-car-lod1.glb',lod=>{
+  rallyModelLod1=lod.scene;
+  rivals.forEach(r=>{r.mesh=replaceCarWithDetailedModel(r.mesh,r.carIndex,true);});
+ },undefined,()=>{});
 },undefined,()=>{});
 
 // GPU-driven snow: vertex shader animates falling flakes; CPU only updates one time uniform.
