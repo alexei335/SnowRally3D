@@ -6,6 +6,7 @@ on:
     branches: [main]
     paths:
       - 'src/**'
+      - 'public/**'
       - 'index.html'
       - 'package.json'
       - 'capacitor.config.json'
@@ -34,6 +35,17 @@ jobs:
           "$SDKMANAGER" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
       - name: Install dependencies
         run: npm install
+      - name: Download CC0 photogrammetry PBR textures
+        run: |
+          mkdir -p public/assets/pbr
+          for asset in snow_01 snow_floor dirt rocks_ground_02 snow_02; do
+            for map in diff nor_gl rough ao; do
+              file="${asset}_${map}_2k.jpg"
+              curl --fail --location --retry 3 --silent --show-error \
+                "https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${asset}/${file}" \
+                --output "public/assets/pbr/${file}"
+            done
+          done
       - name: Build web game
         run: npm run build
       - name: Generate Android project
