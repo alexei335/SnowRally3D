@@ -247,13 +247,16 @@ function makeCar(index){
  const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.28,10),chrome);exhaust.rotation.x=Math.PI/2;exhaust.position.set(-wide*.32,.55,-len*.52);car.add(exhaust);
  // Cockpit details, roll cage, seats and rally safety equipment.
  const dash=new THREE.Mesh(new THREE.BoxGeometry(roofWidth*.92,.12,.20),trim);dash.position.set(0,1.20,roofLength*.20);car.add(dash);
- for(const sx of [-.34,.34]){\n  const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.42),trim);seat.position.set(sx,1.16,-.10);seat.rotation.x=-.08;car.add(seat);
+ for(const sx of [-.34,.34]){
+  const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.42),trim);seat.position.set(sx,1.16,-.10);seat.rotation.x=-.08;car.add(seat);
   const headrest=new THREE.Mesh(new THREE.BoxGeometry(.24,.18,.12),stripe);headrest.position.set(sx,1.43,-.12);car.add(headrest);
  }
- const cageMat=chrome;\n for(const sx of [-1,1]){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),cageMat);bar.position.set(sx*roofWidth*.47,1.42,-.10);bar.rotation.z=sx*.10;car.add(bar);}
+ const cageMat=chrome;
+ for(const sx of [-1,1]){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),cageMat);bar.position.set(sx*roofWidth*.47,1.42,-.10);bar.rotation.z=sx*.10;car.add(bar);}
  const cageCross=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,roofWidth*.92,8),cageMat);cageCross.rotation.z=Math.PI/2;cageCross.position.set(0,1.76,-.10);car.add(cageCross);
  const doorHandleMat=chrome;for(const sx of [-1,1]){const handle=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,.045),doorHandleMat);handle.position.set(sx*wide*.505,1.00,-.05);car.add(handle);
-  const vent=new THREE.Mesh(new THREE.BoxGeometry(.36,.09,.035),trim);vent.position.set(sx*wide*.505,.91,.20);car.add(vent);\n }
+  const vent=new THREE.Mesh(new THREE.BoxGeometry(.36,.09,.035),trim);vent.position.set(sx*wide*.505,.91,.20);car.add(vent);
+ }
  car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0]};
  car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});return car;
 }
