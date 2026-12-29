@@ -185,8 +185,9 @@ for(let i=0;i<150;i++){
  rocks.push({x,z,r:scale*.82,side,offset,scale});
 }
 rockInstances.instanceMatrix.needsUpdate=true;rockInstances.castShadow=true;rockInstances.receiveShadow=true;scene.add(rockInstances);
+const markers=[];
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
-for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,s=j?1:-1;dummy.position.set(curve(z)+s*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
+for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)+side*7.8;markers.push({x,z,r:.16});dummy.position.set(x,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 
 function makeCar(index){
  const d=carDefs[index],paint=new THREE.MeshPhysicalMaterial({color:d[1],roughness:.34,metalness:.22,clearcoat:.82,clearcoatRoughness:.22}),trim=mat(0x171d22,.48,.28),stripe=mat(index%2?0xf0f4f4:0x151d25,.4,.24),car=new THREE.Group();
@@ -279,7 +280,7 @@ function selectStage(n){
   dummy.position.set(x,y,ob.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(ob.scale);dummy.updateMatrix();rockInstances.setMatrixAt(i,dummy.matrix);
  }
  rockInstances.instanceMatrix.needsUpdate=true;
- for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1;dummy.position.set(curve(z)+side*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}
+ for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)+side*7.8;markers[i*2+j].x=x;dummy.position.set(x,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}
  posts.instanceMatrix.needsUpdate=true;
  const bp=banks.geometry.attributes.position;for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}bp.needsUpdate=true;banks.geometry.computeVertexNormals();
  state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;player.position.set(curve(state.z),roadY(state.z)+.08,state.z);
@@ -360,6 +361,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   };
   for(const ob of obstacles)resolveStatic(ob,1.15);
   for(const ob of rocks)resolveStatic(ob,1.35);
+  for(const ob of markers)resolveStatic(ob,1.05);
   for(const r of rivals){
    const ox=player.position.x-r.mesh.position.x,oz=player.position.z-r.mesh.position.z,dist=Math.hypot(ox,oz),minDist=2.05;
    if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.02);player.position.z+=nz*(minDist-dist+.02);state.z=player.position.z;state.speed=Math.max(0,state.speed-8*dt);state.lateralVelocity+=nx*2;}
