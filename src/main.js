@@ -86,7 +86,7 @@ const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);terrainGeo.rotateX(-
 const tp=terrainGeo.attributes.position;
 for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i)+1800;tp.setY(i,terrainY(x,z));}
 terrainGeo.computeVertexNormals();
-const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=0;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
+const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=1800;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 
 let roadGroup=null;
 function buildRoad(){
