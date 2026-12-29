@@ -90,7 +90,7 @@ function makePBRSet(kind='snow',repeatX=8,repeatY=8){
  return {map:makeTex(albedoCanvas,true),roughnessMap:makeTex(roughCanvas),normalMap:makeTex(normalCanvas),aoMap:makeTex(aoCanvas)};
 }
 function applyPBR(material,kind,rx,ry){const maps=makePBRSet(kind,rx,ry);material.map=maps.map;material.roughnessMap=maps.roughnessMap;material.normalMap=maps.normalMap;material.aoMap=maps.aoMap;material.normalScale.set(kind==='rock'?.75:kind==='ice'?.22:.42);material.needsUpdate=true;}
-applyPBR(snow,'snow',7,18);applyPBR(snowDark,'dark',6,16);applyPBR(iceMat,'ice',4,45);
+applyPBR(snow,'snow',1,1);applyPBR(snowDark,'dark',1,1);applyPBR(iceMat,'ice',1,1);
 const rubber=mat(0x090d11,.98),glass=new THREE.MeshPhysicalMaterial({color:0x142b3b,roughness:.16,metalness:.28,clearcoat:.8});
 function makeRoadTexture(){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');
@@ -109,53 +109,51 @@ const stageDefs=[
  {name:'КАМЕННЫЙ КАНЬОН',desc:'Колея, камни и перепады',curve:z=>Math.sin(z*.0029)*29+Math.sin(z*.009)*9,height:z=>1.8+Math.sin(z*.004)*3.2+Math.sin(z*.013)*.7,surface:'КАМНИ'}
 ];
 let selectedStage=0,selectedCar=0;
-const roadPbrMaps={snow:makePBRSet('snow',3,90),dirt:makePBRSet('rock',3,90),ice:makePBRSet('ice',3,90)};
+const roadPbrMaps={snow:makePBRSet('snow',1,1),dirt:makePBRSet('rock',1,1),ice:makePBRSet('ice',1,1)};
 // Photogrammetry PBR materials from Poly Haven (CC0). Procedural maps remain as offline fallback.
 const photoLoader=new THREE.TextureLoader();
 photoLoader.setCrossOrigin('anonymous');
 const photoSets={snow:{},packedSnow:{},dirt:{},rock:{},ice:{}};
 const photoAssetDefs={
- snow:{base:'snow_01',repeat:[7,18]},
- packedSnow:{base:'snow_floor',repeat:[3,90]},
- dirt:{base:'dirt',repeat:[3,90]},
- rock:{base:'rocks_ground_02',repeat:[3,90]},
- ice:{base:'snow_02',repeat:[3,90]}
+ snow:{base:'snow_01',res:'2k'},
+ packedSnow:{base:'snow_floor',res:'2k'},
+ dirt:{base:'dirt',res:'1k'},
+ rock:{base:'rocks_ground_02',res:'1k'},
+ ice:{base:'snow_02',res:'1k'}
 };
-function applyPhotoSet(material,setName,rx,ry){
+function applyPhotoSet(material,setName){
  const set=photoSets[setName];
  if(Object.keys(set).length<4)return;
- if(material.userData.photoTextureClones)for(const old of material.userData.photoTextureClones)old.dispose();
- material.userData.photoTextureClones=[];
  for(const [key,prop] of [['diff','map'],['normal','normalMap'],['rough','roughnessMap'],['ao','aoMap']]){
   if(!set[key])continue;
-  const tex=set[key].clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);
+  const tex=set[key];tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(1,1);
   tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
   tex.colorSpace=key==='diff'?THREE.SRGBColorSpace:THREE.NoColorSpace;
-  material[prop]=tex;material.userData.photoTextureClones.push(tex);
+  material[prop]=tex;
  }
  if(set.normal)material.normalScale.set(.52,.52);
  material.needsUpdate=true;
 }
 function refreshPhotoMaterials(){
- applyPhotoSet(snow,'snow',750,1800);applyPhotoSet(snowDark,'snow',130,1650);
+ applyPhotoSet(snow,'snow');applyPhotoSet(snowDark,'snow');
  const surface=activeStage().surface;
- if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow',6.5,1500);
- else if(surface==='ГРУНТ')applyPhotoSet(roadMat,'dirt',6.5,1500);
- else if(surface==='КАМНИ')applyPhotoSet(roadMat,'rock',6.5,1500);
- else applyPhotoSet(roadMat,'ice',6.5,1500);
- if(surface==='СНЕГ')applyPhotoSet(rutMat,'packedSnow',6.5,1500);
- else if(surface==='ГРУНТ')applyPhotoSet(rutMat,'dirt',6.5,1500);
- else if(surface==='КАМНИ')applyPhotoSet(rutMat,'rock',6.5,1500);
- else applyPhotoSet(rutMat,'ice',6.5,1500);
- applyPhotoSet(iceMat,'ice',130,1650);
+ if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow');
+ else if(surface==='ГРУНТ')applyPhotoSet(roadMat,'dirt');
+ else if(surface==='КАМНИ')applyPhotoSet(roadMat,'rock');
+ else applyPhotoSet(roadMat,'ice');
+ if(surface==='СНЕГ')applyPhotoSet(rutMat,'packedSnow');
+ else if(surface==='ГРУНТ')applyPhotoSet(rutMat,'dirt');
+ else if(surface==='КАМНИ')applyPhotoSet(rutMat,'rock');
+ else applyPhotoSet(rutMat,'ice');
+ applyPhotoSet(iceMat,'ice');
 }
 for(const [setName,asset] of Object.entries(photoAssetDefs)){
  const base=asset.base;
  const urls={
-  diff:`/assets/pbr/${base}_diff_2k.jpg`,
-  normal:`/assets/pbr/${base}_nor_gl_2k.jpg`,
-  rough:`/assets/pbr/${base}_rough_2k.jpg`,
-  ao:`/assets/pbr/${base}_ao_2k.jpg`
+  diff:`/assets/pbr/${base}_diff_${asset.res}.jpg`,
+  normal:`/assets/pbr/${base}_nor_gl_${asset.res}.jpg`,
+  rough:`/assets/pbr/${base}_rough_${asset.res}.jpg`,
+  ao:`/assets/pbr/${base}_ao_${asset.res}.jpg`
  };
  for(const [key,url] of Object.entries(urls)){
   photoLoader.load(url,texture=>{
@@ -200,8 +198,8 @@ function terrainY(x,z){
 function createTerrainGeometry(){
  const geo=new THREE.PlaneGeometry(1500,3600,220,440);
  geo.setAttribute('uv2',geo.attributes.uv.clone());
- const p=geo.attributes.position;
- for(let i=0;i<p.count;i++){const x=p.getX(i),z=1800-p.getY(i);p.setZ(i,terrainY(x,z));}
+ const p=geo.attributes.position,uv=geo.attributes.uv;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=1800-p.getY(i);p.setZ(i,terrainY(x,z));uv.setXY(i,x/2,z/2);}
  geo.rotateX(-Math.PI/2);geo.computeVertexNormals();return geo;
 }
 const ground=new THREE.Mesh(createTerrainGeometry(),snow);ground.position.z=1800;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
@@ -210,7 +208,7 @@ let roadGroup=null;
 function buildRoad(){
  if(roadGroup)scene.remove(roadGroup);roadGroup=new THREE.Group();
  const seg=1200,verts=[],uv=[],idx=[];
- for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/seg);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(((j/10)-.5)*13/2,z/2);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
@@ -221,7 +219,7 @@ function buildRoad(){
   for(const side of [-1,1]){
    const center=c+side*2.22;
    rv.push(center-.34,y,z,center+.34,y,z);
-   ruv.push(0,i/seg,1,i/seg);
+   ruv.push(-.34/2,z/2,.34/2,z/2);
   }
  }
  for(let i=0;i<seg;i++)for(let side=0;side<2;side++){
@@ -232,7 +230,7 @@ function buildRoad(){
  rutGeo.setAttribute('uv2',rutGeo.attributes.uv.clone());rutGeo.setIndex(ri);rutGeo.computeVertexNormals();
  const ruts=new THREE.Mesh(rutGeo,rutMat);ruts.receiveShadow=true;roadGroup.add(ruts);
  const edge=new THREE.BufferGeometry(),ev=[],euv=[],ei=[];
- for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/seg,1,i/seg);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,z/2,.3,z/2);}}
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
  edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setAttribute('uv',new THREE.Float32BufferAttribute(euv,2));edge.setAttribute('uv2',edge.attributes.uv.clone());edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
@@ -242,8 +240,8 @@ buildRoad();
 // Uneven banks and distant mountain silhouettes.
 const bankGeo=new THREE.PlaneGeometry(260,3300,80,240);bankGeo.rotateX(-Math.PI/2);
 bankGeo.setAttribute('uv2',bankGeo.attributes.uv.clone());
-const bp=bankGeo.attributes.position;
-for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}
+const bp=bankGeo.attributes.position,buv=bankGeo.attributes.uv;
+for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);buv.setXY(i,x/2,z/2);}
 bankGeo.computeVertexNormals();const banks=new THREE.Mesh(bankGeo,snowDark);banks.position.set(0,-.25,1500);banks.receiveShadow=true;scene.add(banks);
 const mountainMat=mat(0x91a6b1),mountainSnow=mat(0xe6edf0);
 for(let i=0;i<38;i++){const h=70+Math.random()*115,r=45+Math.random()*65,z=-100+Math.random()*3400,s=Math.random()<.5?-1:1;
