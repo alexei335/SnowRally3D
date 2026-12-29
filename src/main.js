@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import './style.css';
 
 const root=document.querySelector('#game');
@@ -21,6 +22,14 @@ const envScene=new RoomEnvironment();
 const envTarget=pmrem.fromScene(envScene,.04);
 scene.environment=envTarget.texture;
 pmrem.dispose();envScene.dispose?.();
+new RGBELoader().load('/assets/hdri/snowy_forest_path_02_2k.hdr',texture=>{
+ texture.mapping=THREE.EquirectangularReflectionMapping;
+ scene.background=texture;scene.backgroundIntensity=.72;
+ const outdoorPMREM=new THREE.PMREMGenerator(renderer);
+ const outdoorEnv=outdoorPMREM.fromEquirectangular(texture);
+ scene.environment=outdoorEnv.texture;scene.environmentIntensity=.88;
+ outdoorPMREM.dispose();
+},undefined,()=>{});
 root.appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xeaf6ff,0x53616b,1.45);scene.add(hemi);
