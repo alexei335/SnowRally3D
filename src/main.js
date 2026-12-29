@@ -103,18 +103,20 @@ const activeStage=()=>stageDefs[selectedStage];
 const curve=z=>activeStage().curve(z);
 const roadY=z=>activeStage().height(z);
 function terrainY(x,z){
- const c=curve(z),d=Math.abs(x-c);
- const broad=Math.sin(z*.004+x*.006)*2.1+Math.sin(z*.011-x*.009)*.8+Math.cos(x*.018+z*.002)*1.25;
- const ridges=Math.sin(x*.035+z*.006)*.65+Math.cos(x*.052-z*.009)*.38;
- const shoulder=Math.max(0,1-d/24)*(.25+Math.sin(z*.018)*.16);
- return -1.05+broad+ridges+shoulder;
+ const d=Math.abs(x-curve(z));
+ const fade=THREE.MathUtils.clamp(d/30,0,1);
+ const broad=Math.sin(z*.004+x*.006)*1.15+Math.sin(z*.011-x*.009)*.42+Math.cos(x*.018+z*.002)*.72;
+ const ridges=Math.sin(x*.035+z*.006)*.34+Math.cos(x*.052-z*.009)*.22;
+ return roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges;
 }
-const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);
-terrainGeo.setAttribute('uv2',terrainGeo.attributes.uv.clone());
-const tp=terrainGeo.attributes.position;
-for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=1800-tp.getY(i);tp.setZ(i,terrainY(x,z));}
-terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();
-const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=0;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
+function createTerrainGeometry(){
+ const geo=new THREE.PlaneGeometry(1500,3600,150,360);
+ geo.setAttribute('uv2',geo.attributes.uv.clone());
+ const p=geo.attributes.position;
+ for(let i=0;i<p.count;i++){const x=p.getX(i),z=1800-p.getY(i);p.setZ(i,terrainY(x,z));}
+ geo.rotateX(-Math.PI/2);geo.computeVertexNormals();return geo;
+}
+const ground=new THREE.Mesh(createTerrainGeometry(),snow);ground.position.z=1800;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 
 let roadGroup=null;
 function buildRoad(){
@@ -150,10 +152,10 @@ const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.Ins
 const obstacles=[];
 const rocks=[];
 for(let i=0;i<520;i++){
- const z=Math.random()*3100+20,s=Math.random()<.5?-1:1;
- const x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
+ const z=Math.random()*3100+20,side=Math.random()<.5?-1:1,offset=8.4+Math.random()*2.8;
+ const x=curve(z)+side*offset,scale=2.8+Math.random()*7;
  const groundY=terrainY(x,z);
- obstacles.push({x,z,r:Math.max(.75,scale*.19),kind:'tree',hit:false});
+ obstacles.push({x,z,r:.34,kind:'tree',hit:false,side,offset,scale});
  // Trunk starts at the snow surface; crown overlaps its top instead of floating above it.
  dummy.position.set(x,groundY+scale*.42,z);
  dummy.scale.set(scale*.24,scale*.70,scale*.24);
@@ -164,6 +166,17 @@ for(let i=0;i<520;i++){
 }
 trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
 trunks.castShadow=true;trunks.receiveShadow=true;crowns.castShadow=true;crowns.receiveShadow=true;scene.add(trunks,crowns);
+// Visible roadside boulders with matching solid collision proxies.
+const rockGeo=new THREE.DodecahedronGeometry(1,1),rockMat=mat(0x59666e,.94);
+const rockInstances=new THREE.InstancedMesh(rockGeo,rockMat,150);
+for(let i=0;i<150;i++){
+ const z=24+Math.random()*3060,side=Math.random()<.5?-1:1,offset=7.6+Math.random()*19;
+ const scale=.55+Math.random()*1.25,x=curve(z)+side*offset,y=terrainY(x,z)+scale*.42;
+ dummy.position.set(x,y,z);dummy.rotation.set(Math.random()*.5,Math.random()*6,Math.random()*.5);
+ dummy.scale.set(scale*(.8+Math.random()*.7),scale*(.55+Math.random()*.5),scale*(.8+Math.random()*.7));dummy.updateMatrix();rockInstances.setMatrixAt(i,dummy.matrix);
+ rocks.push({x,z,r:scale*.82,side,offset,scale});
+}
+rockInstances.instanceMatrix.needsUpdate=true;rockInstances.castShadow=true;rockInstances.receiveShadow=true;scene.add(rockInstances);
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
 for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,s=j?1:-1;dummy.position.set(curve(z)+s*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 
@@ -205,20 +218,44 @@ const snowParticleMat=new THREE.ShaderMaterial({transparent:true,depthWrite:fals
 `,fragmentShader:`varying float vAlpha;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(0.91,0.97,1.0,(1.0-smoothstep(.22,.5,r))*vAlpha);}`});
 const flakes=new THREE.Points(particles,snowParticleMat);scene.add(flakes);
 
-const state={z:5,speed:0,steer:0,elapsed:0,finished:false,started:false,offroad:0,damage:0};
+const state={z:5,speed:0,steer:0,yaw:0,lateralVelocity:0,elapsed:0,finished:false,started:false,offroad:0,damage:0,impactCooldown:0};
 const held={left:false,right:false,gas:false,brake:false,handbrake:false};
 let settings={quality:'high',cameraDistance:1,shadows:true,particles:true};
 const ui=(id)=>document.querySelector(id);
 const speedEl=ui('#speed'),timeEl=ui('#time'),meterEl=ui('#meters'),progressEl=ui('#progress'),messageEl=ui('#message');
-function bindControl(btn){const key=btn.dataset.control;const down=e=>{e.preventDefault();held[key]=true;btn.classList.add('active');state.started=true;};const up=e=>{e.preventDefault();held[key]=false;btn.classList.remove('active');};
- btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('pointerleave',up);}
+function bindControl(btn){
+ const key=btn.dataset.control;
+ const down=e=>{e.preventDefault();if(btn.setPointerCapture&&e.pointerId!==undefined){try{btn.setPointerCapture(e.pointerId);}catch{}}
+  held[key]=true;btn.classList.add('active');state.started=true;};
+ const up=e=>{if(e)e.preventDefault();held[key]=false;btn.classList.remove('active');};
+ btn.addEventListener('pointerdown',down);btn.addEventListener('pointerup',up);btn.addEventListener('pointercancel',up);btn.addEventListener('lostpointercapture',up);
+}
 document.querySelectorAll('[data-control]').forEach(bindControl);
-addEventListener('keydown',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')held.right=true;if(e.code==='ArrowUp'||e.code==='KeyW')held.gas=true;if(e.code==='ArrowDown'||e.code==='KeyS')held.brake=true;if(e.code==='Space')held.handbrake=true;state.started=true;});
+addEventListener('keydown',e=>{if(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Space'].includes(e.code))e.preventDefault();if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=true;if(e.code==='ArrowRight'||e.code==='KeyD')held.right=true;if(e.code==='ArrowUp'||e.code==='KeyW')held.gas=true;if(e.code==='ArrowDown'||e.code==='KeyS')held.brake=true;if(e.code==='Space')held.handbrake=true;state.started=true;});
 addEventListener('keyup',e=>{if(e.code==='ArrowLeft'||e.code==='KeyA')held.left=false;if(e.code==='ArrowRight'||e.code==='KeyD')held.right=false;if(e.code==='ArrowUp'||e.code==='KeyW')held.gas=false;if(e.code==='ArrowDown'||e.code==='KeyS')held.brake=false;if(e.code==='Space')held.handbrake=false;});
 function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60),c=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');}
 function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);ui('#selected-car').textContent=carDefs[i][0];document.querySelectorAll('[data-car]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.car)===i));}
-function reset(){state.z=5;state.speed=0;state.steer=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)+.08,5);player.rotation.set(0,0,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
-function selectStage(n){selectedStage=n;buildRoad();ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));}
+function trackHeading(z){return Math.atan2(curve(z+1)-curve(z-1),2);}
+function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)+.08,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
+function selectStage(n){
+ selectedStage=n;buildRoad();
+ ground.geometry.dispose();ground.geometry=createTerrainGeometry();
+ for(let i=0;i<obstacles.length;i++){
+  const ob=obstacles[i],x=curve(ob.z)+ob.side*ob.offset,y=terrainY(x,ob.z);ob.x=x;
+  dummy.position.set(x,y+ob.scale*.42,ob.z);dummy.scale.set(ob.scale*.24,ob.scale*.70,ob.scale*.24);dummy.rotation.set(0,0,0);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+  dummy.position.set(x,y+ob.scale*1.08,ob.z);dummy.scale.set(ob.scale*.65,ob.scale*1.25,ob.scale*.65);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+ }
+ trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
+ for(let i=0;i<rocks.length;i++){
+  const ob=rocks[i],x=curve(ob.z)+ob.side*ob.offset,y=terrainY(x,ob.z)+ob.scale*.42;ob.x=x;
+  dummy.position.set(x,y,ob.z);dummy.rotation.set(0,0,0);dummy.scale.setScalar(ob.scale);dummy.updateMatrix();rockInstances.setMatrixAt(i,dummy.matrix);
+ }
+ rockInstances.instanceMatrix.needsUpdate=true;
+ for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1;dummy.position.set(curve(z)+side*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}
+ posts.instanceMatrix.needsUpdate=true;
+ state.yaw=trackHeading(state.z);player.rotation.y=state.yaw;
+ ui('#selected-stage').textContent=stageDefs[n].name;document.querySelectorAll('[data-stage]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.stage)===n));
+}
 document.querySelectorAll('[data-stage]').forEach(b=>b.addEventListener('click',()=>selectStage(Number(b.dataset.stage))));
 document.querySelectorAll('[data-car]').forEach(b=>b.addEventListener('click',()=>updateCarChoice(Number(b.dataset.car))));
 ui('#start-race').onclick=()=>{reset();ui('#stage-menu').classList.add('hidden');state.started=true;messageEl.textContent='ПОЕХАЛИ!';};
@@ -246,48 +283,61 @@ document.addEventListener('pointerdown',startAudio,{once:true});
 let last=performance.now();
 function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/1000,.04);last=now;
  if(!state.finished){
-  // Screen-left is negative X. One sign convention drives lateral motion, body yaw and both front wheels.
+  // Vehicle dynamics: steering angle drives yaw rate; heading is integrated, never assigned as an absolute steering angle.
   const steerInput=(held.right?1:0)-(held.left?1:0);
-  state.steer=THREE.MathUtils.damp(state.steer,steerInput,6,dt);
+  state.steer=THREE.MathUtils.damp(state.steer,steerInput,held.handbrake?10:7,dt);
   const stats=player.userData.stats;
-  const surfaceGrip=activeStage().surface==='ЛЁД'?.62:activeStage().surface==='ГРУНТ'?.88:activeStage().surface==='КАМНИ'?.78:.96;
-  const accel=(held.gas?24*stats.power/stats.weight:0),brake=held.brake?43/stats.weight:0;
-  state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?.29:1.8)*dt;
-  if(held.handbrake)state.speed-=15*dt;
-  state.speed=THREE.MathUtils.clamp(state.speed,0,65);
-  const kmh=Math.round(state.speed*3.6);
-  // Bicycle-style steering: heading changes with speed, and the car moves along its heading.
-  const steerAuthority=THREE.MathUtils.clamp(state.speed/12,.12,1);
-  const targetYaw=state.steer*steerAuthority*(held.handbrake?1.05:.58)*surfaceGrip;
-  player.rotation.y=THREE.MathUtils.damp(player.rotation.y,targetYaw,2.8,dt);
-  const heading=player.rotation.y;
-  const lateralSlip=held.handbrake?state.steer*state.speed*.16:state.steer*state.speed*.035;
-  player.position.x+=(Math.sin(heading)*state.speed+lateralSlip)*dt;
-  state.z+=Math.max(0,Math.cos(heading)*state.speed*dt);
-  player.position.z=state.z;
-  const off=Math.abs(player.position.x-curve(state.z));
-  const roadLimit=7.15;
+  const surface=activeStage().surface;
+  const gripBase=surface==='ЛЁД'?.43:surface==='ГРУНТ'?.78:surface==='КАМНИ'?.66:.92;
+  const throttle=held.gas?1:0,braking=held.brake?1:0;
+  state.speed+=throttle*(10.5*stats.power/stats.weight)*dt;
+  if(braking)state.speed-=Math.min(state.speed,24*dt);
+  state.speed-=state.speed*(.11+(held.handbrake?.22:0))*dt;
+  if(held.handbrake)state.speed=Math.max(0,state.speed-5*dt);
+  state.speed=THREE.MathUtils.clamp(state.speed,0,58);
+  const steerAngle=state.steer*.47;
+  const grip=gripBase*(held.handbrake?.38:1)*stats.grip;
+  const yawRate=THREE.MathUtils.clamp((state.speed/2.72)*Math.tan(steerAngle)*grip,-1.75,1.75);
+  state.yaw+=yawRate*dt;
+  const lateralTarget=state.steer*state.speed*(held.handbrake?.30:.075);
+  state.lateralVelocity=THREE.MathUtils.damp(state.lateralVelocity,lateralTarget,held.handbrake?1.25:gripBase*4.2,dt);
+  const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;
+  const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
+  player.position.x+=dx;player.position.z+=dz;state.z=player.position.z;
   let collision=false;
-  if(off>roadLimit){collision=true;const sign=Math.sign(player.position.x-curve(state.z));player.position.x=curve(state.z)+sign*roadLimit;state.speed=Math.max(0,state.speed-(off-roadLimit)*8*dt-7*dt);state.damage=Math.min(100,state.damage+dt*2);}
-  // Proximity response: rocks are pushed aside; trees and rival cars absorb speed and deflect the car.
-  for(const ob of rocks){if(Math.abs(ob.z-state.z)<ob.r+1.6&&Math.abs(ob.x-player.position.x)<ob.r+1.1){collision=true;const shove=Math.sign(player.position.x-ob.x||1)*Math.min(1.5,dt*3);ob.mesh.position.x+=shove;ob.x+=shove;state.speed=Math.max(0,state.speed-22*dt);state.damage=Math.min(100,state.damage+dt*5);}}
-  for(const ob of obstacles){
-   const dz=ob.z-state.z,dx=ob.x-player.position.x;
-   if(Math.abs(dz)<ob.r+1.75&&Math.abs(dx)<ob.r+1.05){
-    collision=true;
-    const push=Math.sign(dx||1);
-    player.position.x+=push*Math.min(.8,dt*5);
-    // A tree is a solid, immovable trunk: absorb a strong impact and prevent tunnelling through it.
-    state.speed=Math.max(0,state.speed-(Math.abs(dz)<1.2?48:30)*dt);
-    state.damage=Math.min(100,state.damage+dt*(Math.abs(dz)<1.2?12:6));
-    if(Math.abs(dz)<1.1)state.z=Math.min(state.z,ob.z-ob.r-1.25);
+  const off=Math.abs(player.position.x-curve(state.z));
+  if(off>6.35){
+   state.offroad=THREE.MathUtils.clamp((off-6.35)/8,0,1);
+   state.speed=Math.max(0,state.speed-(2.5+state.offroad*10)*dt);
+   state.lateralVelocity*=Math.max(0,1-1.8*dt);
+   state.damage=Math.min(100,state.damage+state.offroad*dt*.45);
+  }else state.offroad=0;
+  // Solid circular obstacle contacts. Impacts push the car out instead of letting it pass through.
+  state.impactCooldown=Math.max(0,state.impactCooldown-dt);
+  const resolveStatic=(ob,impact)=> {
+   const ox=player.position.x-ob.x,oz=player.position.z-ob.z;
+   const minDist=ob.r+1.05,dist=Math.hypot(ox,oz);
+   if(dist<minDist){
+    collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0,penetration=minDist-dist;
+    player.position.x+=nx*(penetration+.025);player.position.z+=nz*(penetration+.025);state.z=player.position.z;
+    const closing=Math.max(0,state.speed*(nx*Math.sin(state.yaw)+nz*Math.cos(state.yaw)));
+    state.speed=Math.max(0,state.speed-impact*closing*.72);
+    state.lateralVelocity+=nx*Math.min(5,impact*2.2);
+    if(state.impactCooldown===0){state.damage=Math.min(100,state.damage+Math.max(2,closing*impact*.42));state.impactCooldown=.35;}
    }
+  };
+  for(const ob of obstacles)resolveStatic(ob,1.15);
+  for(const ob of rocks)resolveStatic(ob,1.35);
+  for(const r of rivals){
+   const ox=player.position.x-r.mesh.position.x,oz=player.position.z-r.mesh.position.z,dist=Math.hypot(ox,oz),minDist=2.05;
+   if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.02);player.position.z+=nz*(minDist-dist+.02);state.z=player.position.z;state.speed=Math.max(0,state.speed-8*dt);state.lateralVelocity+=nx*2;}
   }
-  for(const r of rivals){if(Math.abs(r.z-state.z)<3.2&&Math.abs(r.mesh.position.x-player.position.x)<2.1){collision=true;state.speed=Math.max(0,state.speed-34*dt);player.position.x+=Math.sign(player.position.x-r.mesh.position.x||1)*dt*2;}}
-  player.position.y=roadY(state.z)+.08+Math.sin(state.z*.055)*.035+Math.abs(state.steer)*.04;
-  // Front wheels only steer. Both front wheels receive the same angle; rear wheels remain straight.
-  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?state.steer*.42:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
-  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.045,4,dt);
+  player.rotation.y=state.yaw;
+  player.position.y=roadY(state.z)+.08+Math.sin(state.z*.055)*.035+Math.abs(state.steer)*.035;
+  // The two front wheels steer together; rear wheels stay aligned with the chassis.
+  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?steerAngle:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
+  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.065,4,dt);
+  const kmh=Math.round(state.speed*3.6);
   rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)+.08,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
   if(state.started)state.elapsed+=dt;
   messageEl.textContent=collision?'КОНТАКТ / ПОВРЕЖДЕНИЯ':state.started?'ДЕРЖИ ТРАЕКТОРИЮ':'ВЫБЕРИ ЭТАП';
@@ -299,10 +349,10 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
  }
  // Chase camera is attached to the car's local rear axis, never to its side.
  const back=new THREE.Vector3(0,5.0,(-12.2-3.5*settings.cameraDistance));
- back.applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y);
+ back.applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw);
  const desired=player.position.clone().add(back);
  camera.position.lerp(desired,1-Math.exp(-4.8*dt));
- const target=player.position.clone().add(new THREE.Vector3(0,1.0,7).applyAxisAngle(new THREE.Vector3(0,1,0),player.rotation.y));
+ const target=player.position.clone().add(new THREE.Vector3(0,1.0,7).applyAxisAngle(new THREE.Vector3(0,1,0),state.yaw));
  camera.lookAt(target);
  flakes.position.set(player.position.x,player.position.y+5,player.position.z+20);
  snowUniforms.uTime.value=now/1000;
