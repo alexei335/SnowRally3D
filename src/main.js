@@ -364,7 +364,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   for(const ob of markers)resolveStatic(ob,1.05);
   for(const r of rivals){
    const ox=player.position.x-r.mesh.position.x,oz=player.position.z-r.mesh.position.z,dist=Math.hypot(ox,oz),minDist=2.05;
-   if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.02);player.position.z+=nz*(minDist-dist+.02);state.z=player.position.z;state.speed=Math.max(0,state.speed-8*dt);state.lateralVelocity+=nx*2;}
+   if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.04);player.position.z+=nz*(minDist-dist+.04);state.z=player.position.z;const impactSpeed=state.speed;state.speed=Math.max(0,state.speed-Math.max(3,impactSpeed*.32));state.lateralVelocity+=(nx*Math.cos(state.yaw)-nz*Math.sin(state.yaw))*3;if(state.impactCooldown===0){state.damage=Math.min(100,state.damage+Math.max(4,impactSpeed*.22));state.impactCooldown=.35;}}
   }
   player.rotation.y=state.yaw;
   const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.165:roadY(state.z)-.165;
