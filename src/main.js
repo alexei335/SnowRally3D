@@ -7,7 +7,7 @@ scene.background=new THREE.Color(0x9fb8c8);
 scene.fog=new THREE.FogExp2(0xb9cbd4,.00145);
 const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,1800);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setPixelRatio(Math.min(devicePixelRatio,1.35));
+renderer.setPixelRatio(Math.min(devicePixelRatio,1.0));
 renderer.setSize(innerWidth,innerHeight);
 renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
@@ -18,7 +18,7 @@ root.appendChild(renderer.domElement);
 
 const hemi=new THREE.HemisphereLight(0xe4f5ff,0x596a79,1.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xfff0d7,2.4);
-sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
+sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;
 sun.shadow.camera.near=1;sun.shadow.camera.far=350;sun.shadow.bias=-.0002;sun.shadow.normalBias=.025;scene.add(sun);
 const mat=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
@@ -257,7 +257,7 @@ const flakes=new THREE.Points(particles,snowParticleMat);scene.add(flakes);
 
 const state={z:5,speed:0,steer:0,yaw:0,lateralVelocity:0,elapsed:0,finished:false,started:false,offroad:0,damage:0,impactCooldown:0};
 const held={left:false,right:false,gas:false,brake:false,handbrake:false};
-let settings={quality:'high',cameraDistance:1,shadows:true,particles:true};
+let settings={quality:'medium',cameraDistance:1,shadows:true,particles:true};
 const ui=(id)=>document.querySelector(id);
 const speedEl=ui('#speed'),timeEl=ui('#time'),meterEl=ui('#meters'),progressEl=ui('#progress'),messageEl=ui('#message');
 function bindControl(btn){
