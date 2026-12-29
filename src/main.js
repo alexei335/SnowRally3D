@@ -244,7 +244,16 @@ function makeCar(index){
   const hub=new THREE.Mesh(new THREE.CylinderGeometry(.105,.105,.325,12),trim);hub.rotation.z=Math.PI/2;pivot.add(hub);
   wheels.push({pivot,tire,x,z});
  }
- const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.28,10),chrome);exhaust.rotation.x=Math.PI/2;exhaust.position.set(-wide*.32,.55,-len*.52);car.add(exhaust);\n // Cockpit details, roll cage, seats and rally safety equipment.\n const dash=new THREE.Mesh(new THREE.BoxGeometry(roofWidth*.92,.12,.20),trim);dash.position.set(0,1.20,roofLength*.20);car.add(dash);\n for(const sx of [-.34,.34]){\n  const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.42),trim);seat.position.set(sx,1.16,-.10);seat.rotation.x=-.08;car.add(seat);\n  const headrest=new THREE.Mesh(new THREE.BoxGeometry(.24,.18,.12),stripe);headrest.position.set(sx,1.43,-.12);car.add(headrest);\n }\n const cageMat=chrome;\n for(const sx of [-1,1]){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),cageMat);bar.position.set(sx*roofWidth*.47,1.42,-.10);bar.rotation.z=sx*.10;car.add(bar);}\n const cageCross=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,roofWidth*.92,8),cageMat);cageCross.rotation.z=Math.PI/2;cageCross.position.set(0,1.76,-.10);car.add(cageCross);\n const doorHandleMat=chrome;for(const sx of [-1,1]){const handle=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,.045),doorHandleMat);handle.position.set(sx*wide*.505,1.00,-.05);car.add(handle);\n  const vent=new THREE.Mesh(new THREE.BoxGeometry(.36,.09,.035),trim);vent.position.set(sx*wide*.505,.91,.20);car.add(vent);\n }
+ const exhaust=new THREE.Mesh(new THREE.CylinderGeometry(.055,.07,.28,10),chrome);exhaust.rotation.x=Math.PI/2;exhaust.position.set(-wide*.32,.55,-len*.52);car.add(exhaust);
+ // Cockpit details, roll cage, seats and rally safety equipment.
+ const dash=new THREE.Mesh(new THREE.BoxGeometry(roofWidth*.92,.12,.20),trim);dash.position.set(0,1.20,roofLength*.20);car.add(dash);
+ for(const sx of [-.34,.34]){\n  const seat=new THREE.Mesh(new THREE.BoxGeometry(.38,.48,.42),trim);seat.position.set(sx,1.16,-.10);seat.rotation.x=-.08;car.add(seat);
+  const headrest=new THREE.Mesh(new THREE.BoxGeometry(.24,.18,.12),stripe);headrest.position.set(sx,1.43,-.12);car.add(headrest);
+ }
+ const cageMat=chrome;\n for(const sx of [-1,1]){const bar=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.92,8),cageMat);bar.position.set(sx*roofWidth*.47,1.42,-.10);bar.rotation.z=sx*.10;car.add(bar);}
+ const cageCross=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,roofWidth*.92,8),cageMat);cageCross.rotation.z=Math.PI/2;cageCross.position.set(0,1.76,-.10);car.add(cageCross);
+ const doorHandleMat=chrome;for(const sx of [-1,1]){const handle=new THREE.Mesh(new THREE.BoxGeometry(.18,.035,.045),doorHandleMat);handle.position.set(sx*wide*.505,1.00,-.05);car.add(handle);
+  const vent=new THREE.Mesh(new THREE.BoxGeometry(.36,.09,.035),trim);vent.position.set(sx*wide*.505,.91,.20);car.add(vent);\n }
  car.userData={wheels,stats:{power:d[2],grip:d[3],weight:d[4]},name:d[0]};
  car.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});return car;
 }
@@ -340,7 +349,27 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const gripBase=surface==='ЛЁД'?.43:surface==='ГРУНТ'?.78:surface==='КАМНИ'?.66:.92;
   const throttle=held.gas?1:0,braking=held.brake?1:0;
   const steerAngle=state.steer*.48;
-  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;\n  // Dynamic bicycle model: front/rear axle slip angles, load transfer and a friction-limited tire force.\n  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;\n  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;\n  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;\n  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);\n  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer)*.5;\n  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer)*.5;\n  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;\n  const rearSlip=Math.atan2(vy-lr*r,vx);\n  const cf=61000,cr=66000;\n  let fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);\n  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);\n  if(held.handbrake)fyRear*=.34;\n  const lateralAccel=(fyFront+fyRear)/mass-vx*r;\n  const yawAccel=(lf*fyFront-lr*fyRear)/iz;\n  state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);\n  state.lateralVelocity+=lateralAccel*dt;\n  state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);\n  state.yaw+=state.yawRate*dt;
+  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;
+  // Dynamic bicycle model with axle slip, load transfer and friction-limited tire forces.
+  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;
+  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;
+  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;
+  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);
+  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer);
+  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer);
+  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;
+  const rearSlip=Math.atan2(vy-lr*r,vx);
+  const cf=61000,cr=66000;
+  const fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);
+  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);
+  if(held.handbrake)fyRear*=.34;
+  const lateralAccel=(fyFront+fyRear)/mass-vx*r;
+  state.longAccel=longAccel;state.lateralAccel=lateralAccel;
+  const yawAccel=(lf*fyFront-lr*fyRear)/iz;
+  state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);
+  state.lateralVelocity+=lateralAccel*dt;
+  state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);
+  state.yaw+=state.yawRate*dt;
   const prevX=player.position.x,prevZ=player.position.z;
   const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;
   const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
@@ -380,7 +409,17 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.165:roadY(state.z)-.165;
   player.position.y=THREE.MathUtils.damp(player.position.y,targetSurfaceY,11,dt)+Math.sin(state.z*.055)*.025+Math.abs(state.steer)*.025;
   // The two front wheels steer together; rear wheels stay aligned with the chassis.
-  for(const w of player.userData.wheels){\n   w.pivot.rotation.y=w.z>0?steerAngle:0;\n   const wx=player.position.x+Math.cos(state.yaw)*w.x+Math.sin(state.yaw)*w.z;\n   const wz=player.position.z-Math.sin(state.yaw)*w.x+Math.cos(state.yaw)*w.z;\n   const surfaceY=Math.abs(wx-curve(wz))<6.45?roadY(wz):terrainY(wx,wz);\n   const suspension=THREE.MathUtils.clamp(surfaceY-player.position.y+.405,.40,.73);\n   w.pivot.position.y=THREE.MathUtils.damp(w.pivot.position.y,suspension,20,dt);\n   w.tire.rotation.x-=state.speed*dt*2.4;\n  }\n  player.rotation.x=THREE.MathUtils.damp(player.rotation.x,THREE.MathUtils.clamp(-state.longAccel*.008,-.085,.085),5,dt);\n  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,THREE.MathUtils.clamp(-state.lateralAccel*.012,-.11,.11),5,dt);
+  for(const w of player.userData.wheels){
+   w.pivot.rotation.y=w.z>0?steerAngle:0;
+   const wx=player.position.x+Math.cos(state.yaw)*w.x+Math.sin(state.yaw)*w.z;
+   const wz=player.position.z-Math.sin(state.yaw)*w.x+Math.cos(state.yaw)*w.z;
+   const surfaceY=Math.abs(wx-curve(wz))<6.45?roadY(wz):terrainY(wx,wz);
+   const suspension=THREE.MathUtils.clamp(surfaceY-player.position.y+.405,.40,.73);
+   w.pivot.position.y=THREE.MathUtils.damp(w.pivot.position.y,suspension,20,dt);
+   w.tire.rotation.x-=state.speed*dt*2.4;
+  }
+  player.rotation.x=THREE.MathUtils.damp(player.rotation.x,THREE.MathUtils.clamp(-state.longAccel*.008,-.085,.085),5,dt);
+  player.rotation.z=THREE.MathUtils.damp(player.rotation.z,THREE.MathUtils.clamp(-state.lateralAccel*.012,-.11,.11),5,dt);
   const kmh=Math.round(state.speed*3.6);
   rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)-.165,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
   if(state.started)state.elapsed+=dt;
