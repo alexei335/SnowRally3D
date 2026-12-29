@@ -44,9 +44,36 @@ function addSurfaceShader(material,kind='snow'){
  };
  material.needsUpdate=true;
 }
+const snow=mat(0xe7f0f3,.92),snowDark=mat(0xc5d5dc,.96),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.22,.28);
 addSurfaceShader(snow,'snow');addSurfaceShader(snowDark,'snow');addSurfaceShader(roadMat,'rock');addSurfaceShader(iceMat,'snow');
 
-const snow=mat(0xe7f0f3),snowDark=mat(0xc5d5dc),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.35,.15);
+// Procedural PBR texture sets: albedo, roughness, tangent-space normal and ambient occlusion.
+function makePBRSet(kind='snow',repeatX=8,repeatY=8){
+ const size=256, canvases=[0,1,2,3].map(()=>{const c=document.createElement('canvas');c.width=c.height=size;return c;});
+ const [albedoCanvas,roughCanvas,normalCanvas,aoCanvas]=canvases;
+ const contexts=canvases.map(c=>c.getContext('2d'));
+ const images=contexts.map(ctx=>ctx.createImageData(size,size));
+ const heightAt=(x,y)=>{
+  const a=Math.sin(x*.115+Math.sin(y*.071)*2.1),b=Math.cos(y*.17-x*.043),c=Math.sin((x+y)*.31)*.22;
+  return kind==='rock'?a*.48+b*.35+c*.25:kind==='ice'?a*.16+b*.12+c*.08:a*.25+b*.18+c*.12;
+ };
+ for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+  const i=(y*size+x)*4,n=(Math.sin(x*12.9898+y*78.233)*43758.5453)%1,noise=Math.abs(n);
+  const h=heightAt(x,y),dx=heightAt(x+1,y)-heightAt(x-1,y),dy=heightAt(x,y+1)-heightAt(x,y-1);
+  let base=kind==='rock'?[83,94,101]:kind==='ice'?[151,181,195]:kind==='dark'?[176,194,202]:[222,234,239];
+  const grain=(noise-.5)*(kind==='rock'?48:kind==='ice'?13:24)+h*(kind==='rock'?25:18);
+  images[0].data[i]=Math.max(0,Math.min(255,base[0]+grain));images[0].data[i+1]=Math.max(0,Math.min(255,base[1]+grain));images[0].data[i+2]=Math.max(0,Math.min(255,base[2]+grain));images[0].data[i+3]=255;
+  const rough=kind==='ice'?48+noise*38:kind==='rock'?205+noise*42:kind==='dark'?220+noise*28:185+noise*58;
+  for(let k=0;k<3;k++)images[1].data[i+k]=rough;images[1].data[i+3]=255;
+  images[2].data[i]=Math.max(0,Math.min(255,128-dx*95));images[2].data[i+1]=Math.max(0,Math.min(255,128-dy*95));images[2].data[i+2]=250;images[2].data[i+3]=255;
+  const ao=kind==='rock'?205+noise*42:218+noise*32;for(let k=0;k<3;k++)images[3].data[i+k]=ao;images[3].data[i+3]=255;
+ }
+ contexts.forEach((ctx,i)=>ctx.putImageData(images[i],0,0));
+ const makeTex=(canvas,color=false)=>{const t=new THREE.CanvasTexture(canvas);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.colorSpace=color?THREE.SRGBColorSpace:THREE.NoColorSpace;t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
+ return {map:makeTex(albedoCanvas,true),roughnessMap:makeTex(roughCanvas),normalMap:makeTex(normalCanvas),aoMap:makeTex(aoCanvas)};
+}
+function applyPBR(material,kind,rx,ry){const maps=makePBRSet(kind,rx,ry);material.map=maps.map;material.roughnessMap=maps.roughnessMap;material.normalMap=maps.normalMap;material.aoMap=maps.aoMap;material.normalScale.set(kind==='rock'?.75:kind==='ice'?.22:.42);material.needsUpdate=true;}
+applyPBR(snow,'snow',7,18);applyPBR(snowDark,'dark',6,16);applyPBR(roadMat,'rock',3,90);applyPBR(iceMat,'ice',4,45);
 const rubber=mat(0x090d11,.98),glass=new THREE.MeshPhysicalMaterial({color:0x142b3b,roughness:.16,metalness:.28,clearcoat:.8});
 function makeRoadTexture(){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');
@@ -56,7 +83,7 @@ function makeRoadTexture(){
  for(let i=0;i<180;i++){const x=Math.random()*512,y=Math.random()*512;ctx.strokeStyle=Math.random()>.5?'#18212855':'#aeb9bd30';ctx.lineWidth=Math.random()*2+.3;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(x+(Math.random()-.5)*60,y+(Math.random()-.5)*18);ctx.stroke();}
  const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;tex.anisotropy=4;return tex;
 }
-roadMat.map=makeRoadTexture();roadMat.needsUpdate=true;
+// Road PBR maps are assigned by applyPBR above.
 const black=mat(0x10151a,.65,.25),chrome=mat(0xaab8c0,.28,.8),lamp=new THREE.MeshStandardMaterial({color:0xfff1cc,emissive:0xffd98a,emissiveIntensity:1.6});
 const stageDefs=[
  {name:'СНЕЖНЫЙ ПЕРЕВАЛ',desc:'Горный серпантин · снег',curve:z=>Math.sin(z*.0025)*31+Math.sin(z*.0062)*8+Math.sin(z*.0008)*25,height:z=>2.1+Math.sin(z*.003)*2.1+Math.sin(z*.009)*.65,surface:'СНЕГ'},
@@ -82,11 +109,11 @@ function terrainY(x,z){
  const shoulder=Math.max(0,1-d/24)*(.25+Math.sin(z*.018)*.16);
  return -1.05+broad+ridges+shoulder;
 }
-const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);terrainGeo.rotateX(-Math.PI/2);
+const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);
 const tp=terrainGeo.attributes.position;
-for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=tp.getZ(i)+1800;tp.setY(i,terrainY(x,z));}
-terrainGeo.computeVertexNormals();
-const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=1800;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
+for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=1800-tp.getY(i);tp.setZ(i,terrainY(x,z));}
+terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();
+const ground=new THREE.Mesh(terrainGeo,snow);ground.position.z=0;ground.receiveShadow=true;ground.frustumCulled=false;scene.add(ground);
 
 let roadGroup=null;
 function buildRoad(){
