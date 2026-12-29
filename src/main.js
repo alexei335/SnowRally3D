@@ -52,7 +52,7 @@ function addSurfaceShader(material,kind='snow'){
  };
  material.needsUpdate=true;
 }
-const snow=mat(0xe7f0f3,.92),snowDark=mat(0xc5d5dc,.96),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.22,.28);
+const snow=mat(0xe7f0f3,.92),snowDark=mat(0xc5d5dc,.96),roadMat=mat(0x424d55,.98),rutMat=mat(0x879ca7,.99),iceMat=mat(0x9eb8c6,.22,.28);
 addSurfaceShader(snow,'snow');addSurfaceShader(snowDark,'snow');addSurfaceShader(iceMat,'snow');
 
 // Procedural PBR texture sets: albedo, roughness, tangent-space normal and ambient occlusion.
@@ -153,6 +153,9 @@ function setRoadSurface(stageIndex){
  roadMat.normalScale.set(surface==='ЛЁД'?.18:surface==='ГРУНТ'?.68:.42);
  roadMat.roughness=surface==='ЛЁД'?.24:surface==='СНЕГ'?.88:.96;roadMat.metalness=surface==='ЛЁД'?.12:0;
  roadMat.color.set(0xffffff);roadMat.needsUpdate=true;
+ rutMat.map=maps.map;rutMat.roughnessMap=maps.roughnessMap;rutMat.normalMap=maps.normalMap;
+ rutMat.color.set(surface==='СНЕГ'?0x879ca7:surface==='ЛЁД'?0x7193a5:0x57534d);
+ rutMat.roughness=surface==='ЛЁД'?.36:.99;rutMat.needsUpdate=true;
 }
 const carDefs=[
  ['ARCTIC R1',0xc52d36,1.00,1.00,1.00],['FROST GT',0xe8e8e2,1.08,.94,1.02],['RALLY 200',0x245d9a,.96,1.12,.96],
@@ -186,12 +189,29 @@ let roadGroup=null;
 function buildRoad(){
  if(roadGroup)scene.remove(roadGroup);roadGroup=new THREE.Group();
  const seg=1200,verts=[],uv=[],idx=[];
- for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
+ // Twin compacted wheel ruts with shallow recessed profiles along the full 3 km stage.
+ const rutGeo=new THREE.BufferGeometry(),rv=[],ruv=[],ri=[];
+ for(let i=0;i<=seg;i++){
+  const z=i*2.5,c=curve(z),y=roadY(z)-.018;
+  for(const side of [-1,1]){
+   const center=c+side*2.22;
+   rv.push(center-.34,y,z,center+.34,y,z);
+   ruv.push(0,i/16,1,i/16);
+  }
+ }
+ for(let i=0;i<seg;i++)for(let side=0;side<2;side++){
+  const a=i*4+side*2,b=a+4;ri.push(a,b,a+1,a+1,b,b+1);
+ }
+ rutGeo.setAttribute('position',new THREE.Float32BufferAttribute(rv,3));
+ rutGeo.setAttribute('uv',new THREE.Float32BufferAttribute(ruv,2));
+ rutGeo.setAttribute('uv2',rutGeo.attributes.uv.clone());rutGeo.setIndex(ri);rutGeo.computeVertexNormals();
+ const ruts=new THREE.Mesh(rutGeo,rutMat);ruts.receiveShadow=true;roadGroup.add(ruts);
  const edge=new THREE.BufferGeometry(),ev=[],euv=[],ei=[];
- for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/8,1,i/8);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/8,1,i/8);}}
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
  edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setAttribute('uv',new THREE.Float32BufferAttribute(euv,2));edge.setAttribute('uv2',edge.attributes.uv.clone());edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
