@@ -152,8 +152,8 @@ const treeMat=mat(0x29434a),trunkMat=mat(0x584b40),dummy=new THREE.Object3D();
 const treeWind={uTreeTime:{value:0}};
 treeMat.onBeforeCompile=shader=>{
  shader.uniforms.uTreeTime=treeWind.uTreeTime;
- shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nuniform float uTreeTime;');
- shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\\ntransformed.x+=sin(uTreeTime*1.25+position.y*2.0)*0.035*max(position.y+0.5,0.0);');
+ shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uTreeTime;');
+ shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\ntransformed.x+=sin(uTreeTime*1.25+position.y*2.0)*0.035*max(position.y+0.5,0.0);');
 };
 treeMat.customProgramCacheKey=()=> 'snow-rally-tree-wind-v1';treeMat.needsUpdate=true;
 const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
