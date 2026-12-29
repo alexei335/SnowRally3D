@@ -114,6 +114,7 @@ const photoAssetDefs={
 };
 function applyPhotoSet(material,setName,rx,ry){
  const set=photoSets[setName];
+ if(Object.keys(set).length<4)return;
  if(material.userData.photoTextureClones)for(const old of material.userData.photoTextureClones)old.dispose();
  material.userData.photoTextureClones=[];
  for(const [key,prop] of [['diff','map'],['normal','normalMap'],['rough','roughnessMap'],['ao','aoMap']]){
