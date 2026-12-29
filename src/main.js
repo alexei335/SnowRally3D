@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import './style.css';
 
 const root=document.querySelector('#game');
@@ -13,12 +14,19 @@ renderer.shadowMap.enabled=true;
 renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.18;
+renderer.toneMappingExposure=1.12;
+renderer.physicallyCorrectLights=true;
+const pmrem=new THREE.PMREMGenerator(renderer);
+const envScene=new RoomEnvironment();
+const envTarget=pmrem.fromScene(envScene,.04);
+scene.environment=envTarget.texture;
+pmrem.dispose();envScene.dispose?.();
 root.appendChild(renderer.domElement);
 
-const hemi=new THREE.HemisphereLight(0xe4f5ff,0x596a79,1.8);scene.add(hemi);
+const hemi=new THREE.HemisphereLight(0xeaf6ff,0x53616b,1.45);scene.add(hemi);
+scene.environmentIntensity=0.72;
 const sun=new THREE.DirectionalLight(0xfff0d7,2.4);
-sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+sun.position.set(-80,140,-40);sun.castShadow=true;sun.shadow.mapSize.set(1536,1536);
 sun.shadow.camera.left=-85;sun.shadow.camera.right=85;sun.shadow.camera.top=115;sun.shadow.camera.bottom=-115;
 sun.shadow.camera.near=1;sun.shadow.camera.far=350;sun.shadow.bias=-.0002;sun.shadow.normalBias=.025;scene.add(sun);
 const mat=(color,rough=.82,metal=0)=>new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal});
@@ -116,11 +124,11 @@ function terrainY(x,z){
  const fade=THREE.MathUtils.clamp(d/30,0,1);
  const broad=Math.sin(z*.004+x*.006)*1.15+Math.sin(z*.011-x*.009)*.42+Math.cos(x*.018+z*.002)*.72;
  const ridges=Math.sin(x*.035+z*.006)*.34+Math.cos(x*.052-z*.009)*.22;
- const relief=roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges;
+ const microRidge=Math.pow(Math.max(0.0,Math.sin(x*.11+z*.017)),3.0)*.20+Math.pow(Math.max(0.0,Math.cos(x*.073-z*.021)),5.0)*.16;\n const relief=roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges+microRidge*fade;
  return Math.min(roadY(z)-.34,relief);
 }
 function createTerrainGeometry(){
- const geo=new THREE.PlaneGeometry(1500,3600,150,360);
+ const geo=new THREE.PlaneGeometry(1500,3600,220,440);
  geo.setAttribute('uv2',geo.attributes.uv.clone());
  const p=geo.attributes.position;
  for(let i=0;i<p.count;i++){const x=p.getX(i),z=1800-p.getY(i);p.setZ(i,terrainY(x,z));}
@@ -131,7 +139,7 @@ const ground=new THREE.Mesh(createTerrainGeometry(),snow);ground.position.z=1800
 let roadGroup=null;
 function buildRoad(){
  if(roadGroup)scene.remove(roadGroup);roadGroup=new THREE.Group();
- const seg=600,verts=[],uv=[],idx=[];
+ const seg=1200,verts=[],uv=[],idx=[];
  for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
@@ -255,7 +263,7 @@ const snowParticleMat=new THREE.ShaderMaterial({transparent:true,depthWrite:fals
 `,fragmentShader:`varying float vAlpha;void main(){float r=length(gl_PointCoord-.5);if(r>.5)discard;gl_FragColor=vec4(0.91,0.97,1.0,(1.0-smoothstep(.22,.5,r))*vAlpha);}`});
 const flakes=new THREE.Points(particles,snowParticleMat);scene.add(flakes);
 
-const state={z:5,speed:0,steer:0,yaw:0,lateralVelocity:0,elapsed:0,finished:false,started:false,offroad:0,damage:0,impactCooldown:0};
+const state={z:5,speed:0,steer:0,yaw:0,yawRate:0,lateralVelocity:0,elapsed:0,finished:false,started:false,offroad:0,damage:0,impactCooldown:0};
 const held={left:false,right:false,gas:false,brake:false,handbrake:false};
 let settings={quality:'medium',cameraDistance:1,shadows:true,particles:true};
 const ui=(id)=>document.querySelector(id);
@@ -275,7 +283,7 @@ addEventListener('blur',clearControls);document.addEventListener('visibilitychan
 function fmt(t){const m=Math.floor(t/60),s=Math.floor(t%60),c=Math.floor((t%1)*100);return String(m).padStart(2,'0')+':'+String(s).padStart(2,'0')+'.'+String(c).padStart(2,'0');}
 function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);player.position.copy(old.position);player.rotation.copy(old.rotation);scene.remove(old);scene.add(player);ui('#selected-car').textContent=carDefs[i][0];document.querySelectorAll('[data-car]').forEach(b=>b.classList.toggle('selected',Number(b.dataset.car)===i));}
 function trackHeading(z){return Math.atan2(curve(z+1)-curve(z-1),2);}
-function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)-.165,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
+function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.yawRate=0;state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)-.165,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
 function selectStage(n){
  selectedStage=n;setRoadSurface(n);buildRoad();
  ground.geometry.dispose();ground.geometry=createTerrainGeometry();
@@ -335,15 +343,9 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   state.speed-=state.speed*(.11+(held.handbrake?.22:0))*dt;
   if(held.handbrake)state.speed=Math.max(0,state.speed-5*dt);
   state.speed=THREE.MathUtils.clamp(state.speed,0,58);
-  const steerAngle=state.steer*.47;
-  const grip=gripBase*(held.handbrake?.38:1)*stats.grip;
-  const yawRate=THREE.MathUtils.clamp((state.speed/2.72)*Math.tan(steerAngle)*grip,-1.75,1.75);
-  state.yaw+=yawRate*dt;
-  const lateralTarget=state.steer*state.speed*(held.handbrake?.30:.075);
-  state.lateralVelocity=THREE.MathUtils.damp(state.lateralVelocity,lateralTarget,held.handbrake?1.25:gripBase*4.2,dt);
+  const steerAngle=state.steer*.48;\n  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;\n  // Dynamic bicycle model: front/rear axle slip angles, load transfer and a friction-limited tire force.\n  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;\n  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;\n  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;\n  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);\n  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer)*.5;\n  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer)*.5;\n  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;\n  const rearSlip=Math.atan2(vy-lr*r,vx);\n  const cf=61000,cr=66000;\n  let fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);\n  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);\n  if(held.handbrake)fyRear*=.34;\n  const lateralAccel=(fyFront+fyRear)/mass-vx*r;\n  const yawAccel=(lf*fyFront-lr*fyRear)/iz;\n  state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);\n  state.lateralVelocity+=lateralAccel*dt;\n  state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);\n  state.yaw+=state.yawRate*dt;
   const prevX=player.position.x,prevZ=player.position.z;
-  const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;
-  const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
+  const dx=(Math.sin(state.yaw)*state.speed+Math.cos(state.yaw)*state.lateralVelocity)*dt;\n  const dz=(Math.cos(state.yaw)*state.speed-Math.sin(state.yaw)*state.lateralVelocity)*dt;
   player.position.x+=dx;player.position.z+=dz;state.z=player.position.z;
   let collision=false;
   const off=Math.abs(player.position.x-curve(state.z));
