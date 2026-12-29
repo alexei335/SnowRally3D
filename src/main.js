@@ -438,23 +438,42 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const gripBase=surface==='ЛЁД'?.43:surface==='ГРУНТ'?.78:surface==='КАМНИ'?.66:.92;
   const throttle=held.gas?1:0,braking=held.brake?1:0;
   const steerAngle=state.steer*.48;
-  const grip=gripBase*(held.handbrake?.58:1)*stats.grip;
-  // Dynamic bicycle model with axle slip, load transfer and friction-limited tire forces.
-  const wheelbase=2.72,lf=1.18,lr=wheelbase-lf,mass=1180*stats.weight,iz=mass*2.15;
-  const vx=Math.max(1.0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;
-  const longAccel=(throttle*8.6*stats.power/stats.weight)-(braking?Math.min(18,state.speed*5.5):0)-(held.handbrake?4.8:0)-.12*vx;
-  const loadTransfer=THREE.MathUtils.clamp(longAccel/9.81,-.28,.28);
-  const frontLoad=mass*9.81*(lr/wheelbase+loadTransfer);
-  const rearLoad=mass*9.81*(lf/wheelbase-loadTransfer);
-  const frontSlip=Math.atan2(vy+lf*r,vx)-steerAngle;
-  const rearSlip=Math.atan2(vy-lr*r,vx);
-  const cf=61000,cr=66000;
-  const fyFront=THREE.MathUtils.clamp(-cf*frontSlip,-grip*frontLoad,grip*frontLoad);
-  let fyRear=THREE.MathUtils.clamp(-cr*rearSlip,-grip*rearLoad,grip*rearLoad);
-  if(held.handbrake)fyRear*=.34;
-  const lateralAccel=(fyFront+fyRear)/mass-vx*r;
+  const wheelbase=2.72,trackWidth=1.58,cgHeight=.58,mass=1180*stats.weight,iz=mass*2.15;
+  const vx=Math.max(0,state.speed),vy=state.lateralVelocity,r=state.yawRate||0;
+  const staticFront=mass*9.81*(1.36/wheelbase),staticRear=mass*9.81*(1.36/wheelbase);
+  const longTransfer=mass*(state.longAccel||0)*cgHeight/wheelbase;
+  const latTransfer=mass*(state.lateralAccel||0)*cgHeight/trackWidth;
+  let sumLong=0,sumLat=0,yawMoment=0;
+  // Four independent contact patches: each tyre gets its own load, slip angle and friction-circle limit.
+  for(const wheel of player.userData.wheels){
+   const front=wheel.z>0,steer=front?steerAngle:0;
+   const wheelLong=vx-r*wheel.x;
+   const wheelLat=vy+r*wheel.z;
+   const tireLong=wheelLong*Math.cos(steer)+wheelLat*Math.sin(steer);
+   const tireLat=wheelLat*Math.cos(steer)-wheelLong*Math.sin(steer);
+   const slip=Math.atan2(tireLat,Math.max(.8,tireLong));
+   const axleLoad=front?staticFront-longTransfer:staticRear+longTransfer;
+   const sideLoad=-Math.sign(wheel.x)*latTransfer;
+   const normalLoad=Math.max(mass*9.81*.035,(axleLoad*.5)+sideLoad);
+   let mu=gripBase*stats.grip;
+   if(held.handbrake&&!front)mu*=.58;
+   const cornerStiffness=front?35500:38500;
+   let tireLatForce=THREE.MathUtils.clamp(-cornerStiffness*slip,-mu*normalLoad,mu*normalLoad);
+   let tireLongForce=throttle*mass*8.0*stats.power/4;
+   if(braking)tireLongForce-=Math.min(mass*9.2/4,Math.max(0,tireLong)*mass*9.2/4);
+   if(held.handbrake&&!front)tireLongForce-=mass*5.2/2;
+   const forceLimit=mu*normalLoad;
+   const combined=Math.hypot(tireLongForce,tireLatForce);
+   if(combined>forceLimit){const scale=forceLimit/combined;tireLongForce*=scale;tireLatForce*=scale;}
+   const bodyLat=tireLatForce*Math.cos(steer)+tireLongForce*Math.sin(steer);
+   const bodyLong=tireLongForce*Math.cos(steer)-tireLatForce*Math.sin(steer);
+   sumLong+=bodyLong;sumLat+=bodyLat;
+   yawMoment+=wheel.z*bodyLat-wheel.x*bodyLong;
+  }
+  const longAccel=sumLong/mass-.12*vx;
+  const lateralAccel=sumLat/mass-vx*r;
   state.longAccel=longAccel;state.lateralAccel=lateralAccel;
-  const yawAccel=(lf*fyFront-lr*fyRear)/iz;
+  const yawAccel=yawMoment/iz;
   state.speed=THREE.MathUtils.clamp(state.speed+longAccel*dt,0,58);
   state.lateralVelocity+=lateralAccel*dt;
   state.yawRate=THREE.MathUtils.clamp(r+yawAccel*dt,-2.35,2.35);
