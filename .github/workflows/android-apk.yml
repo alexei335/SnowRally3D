@@ -62,6 +62,10 @@ jobs:
           test -n "$HDRI_URL"
           curl --fail --location --retry 3 --silent --show-error \
             --output public/assets/hdri/snowy_forest_path_02_2k.hdr "$HDRI_URL"
+          mkdir -p public/assets/models
+          curl --fail --location --retry 3 --silent --show-error \
+            --output public/assets/models/rally-car-lod0.glb \
+            "https://tevy.dev/models/rally-car/v1/lod0.glb"
       - name: Build web game
         run: npm run build
       - name: Generate Android project
