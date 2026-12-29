@@ -3,7 +3,7 @@
 Android/WebGL прототип снежного ралли на Three.js + Capacitor.
 
 ## Графика и материалы
-- При сборке Android APK workflow загружает локально в приложение PBR-наборы 2K: diffuse/albedo, normal OpenGL, roughness и AO.
+- При сборке Android APK workflow загружает локально в приложение PBR-наборы: 2K для основного снега и укатанной трассы, 1K для грунта, камней и льда; каждый набор содержит diffuse/albedo, normal OpenGL, roughness и AO.
 - Используются фотограмметрические материалы Poly Haven: Snow 01, Snow 02, Snow Floor, Dirt и Rocks Ground 02.
 - Материалы упаковываются внутрь APK в `public/assets/pbr`; во время игры сетевое соединение для текстур не требуется.
 - В сборку также включается зимняя HDRI-панорама Snowy Forest Path 02 (2K) для отражений, освещения и фона.
