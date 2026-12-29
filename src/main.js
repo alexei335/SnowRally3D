@@ -296,7 +296,8 @@ for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,side=j?1:-1,x=curve(z)
 let rallyModelTemplate=null;
 function makeDetailedCar(index){
  const d=carDefs[index],car=new THREE.Group(),model=rallyModelTemplate.clone(true);
- model.position.y=.165;car.add(model);car.updateMatrixWorld(true);
+ const silhouettes=[[1,1,1],[1.045,.98,.96],[.97,1.04,1.07],[1.075,.96,1.035],[.94,1.08,.93]],shape=silhouettes[index%silhouettes.length];
+ model.scale.set(shape[0],shape[1],shape[2]);model.position.y=.165;car.add(model);car.updateMatrixWorld(true);
  const nodes={};
  model.traverse(o=>{
   if(o.name)nodes[o.name]=o;
