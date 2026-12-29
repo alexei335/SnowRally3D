@@ -66,6 +66,9 @@ jobs:
           curl --fail --location --retry 3 --silent --show-error \
             --user-agent "$UA" --output public/assets/models/rally-car-lod0.glb \
             "https://tevy.dev/models/rally-car/v1/lod0.glb"
+          curl --fail --location --retry 3 --silent --show-error \
+            --user-agent "$UA" --output public/assets/models/rally-car-lod1.glb \
+            "https://tevy.dev/models/rally-car/v1/lod1.glb"
       - name: Build web game
         run: npm run build
       - name: Generate Android project
