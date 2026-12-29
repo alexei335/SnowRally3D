@@ -45,7 +45,7 @@ function addSurfaceShader(material,kind='snow'){
  material.needsUpdate=true;
 }
 const snow=mat(0xe7f0f3,.92),snowDark=mat(0xc5d5dc,.96),roadMat=mat(0x424d55,.98),iceMat=mat(0x9eb8c6,.22,.28);
-addSurfaceShader(snow,'snow');addSurfaceShader(snowDark,'snow');addSurfaceShader(roadMat,'rock');addSurfaceShader(iceMat,'snow');
+addSurfaceShader(snow,'snow');addSurfaceShader(snowDark,'snow');addSurfaceShader(iceMat,'snow');
 
 // Procedural PBR texture sets: albedo, roughness, tangent-space normal and ambient occlusion.
 function makePBRSet(kind='snow',repeatX=8,repeatY=8){
@@ -73,7 +73,7 @@ function makePBRSet(kind='snow',repeatX=8,repeatY=8){
  return {map:makeTex(albedoCanvas,true),roughnessMap:makeTex(roughCanvas),normalMap:makeTex(normalCanvas),aoMap:makeTex(aoCanvas)};
 }
 function applyPBR(material,kind,rx,ry){const maps=makePBRSet(kind,rx,ry);material.map=maps.map;material.roughnessMap=maps.roughnessMap;material.normalMap=maps.normalMap;material.aoMap=maps.aoMap;material.normalScale.set(kind==='rock'?.75:kind==='ice'?.22:.42);material.needsUpdate=true;}
-applyPBR(snow,'snow',7,18);applyPBR(snowDark,'dark',6,16);applyPBR(roadMat,'rock',3,90);applyPBR(iceMat,'ice',4,45);
+applyPBR(snow,'snow',7,18);applyPBR(snowDark,'dark',6,16);applyPBR(iceMat,'ice',4,45);
 const rubber=mat(0x090d11,.98),glass=new THREE.MeshPhysicalMaterial({color:0x142b3b,roughness:.16,metalness:.28,clearcoat:.8});
 function makeRoadTexture(){
  const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;const ctx=canvas.getContext('2d');
@@ -92,6 +92,15 @@ const stageDefs=[
  {name:'КАМЕННЫЙ КАНЬОН',desc:'Колея, камни и перепады',curve:z=>Math.sin(z*.0029)*29+Math.sin(z*.009)*9,height:z=>1.8+Math.sin(z*.004)*3.2+Math.sin(z*.013)*.7,surface:'КАМНИ'}
 ];
 let selectedStage=0,selectedCar=0;
+const roadPbrMaps={snow:makePBRSet('snow',3,90),dirt:makePBRSet('rock',3,90),ice:makePBRSet('ice',3,90)};
+function setRoadSurface(stageIndex){
+ const surface=stageDefs[stageIndex].surface;
+ const maps=surface==='ЛЁД'?roadPbrMaps.ice:(surface==='ГРУНТ'||surface==='КАМНИ')?roadPbrMaps.dirt:roadPbrMaps.snow;
+ roadMat.map=maps.map;roadMat.roughnessMap=maps.roughnessMap;roadMat.normalMap=maps.normalMap;roadMat.aoMap=maps.aoMap;
+ roadMat.normalScale.set(surface==='ЛЁД'?.18:surface==='ГРУНТ'?.68:.42);
+ roadMat.roughness=surface==='ЛЁД'?.24:surface==='СНЕГ'?.88:.96;roadMat.metalness=surface==='ЛЁД'?.12:0;
+ roadMat.color.set(0xffffff);roadMat.needsUpdate=true;
+}
 const carDefs=[
  ['ARCTIC R1',0xc52d36,1.00,1.00,1.00],['FROST GT',0xe8e8e2,1.08,.94,1.02],['RALLY 200',0x245d9a,.96,1.12,.96],
  ['NORDIC X',0xd27a24,1.12,.91,1.04],['ICEFOX',0x299b78,.92,1.08,1.10],['STORM RS',0x343b48,1.16,.90,1.02],
@@ -132,6 +141,7 @@ function buildRoad(){
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
  edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
+setRoadSurface(selectedStage);
 buildRoad();
 
 // Uneven banks and distant mountain silhouettes.
@@ -267,7 +277,7 @@ function updateCarChoice(i){selectedCar=i;const old=player;player=makeCar(i);pla
 function trackHeading(z){return Math.atan2(curve(z+1)-curve(z-1),2);}
 function reset(){state.z=5;state.speed=0;state.steer=0;state.yaw=trackHeading(5);state.lateralVelocity=0;state.impactCooldown=0;state.elapsed=0;state.finished=false;state.started=false;state.damage=0;player.position.set(curve(5),roadY(5)-.165,5);player.rotation.set(0,state.yaw,0);rivals.forEach((r,i)=>r.z=65+i*42);ui('#finish').classList.add('hidden');messageEl.textContent='ГОТОВ К СТАРТУ';}
 function selectStage(n){
- selectedStage=n;buildRoad();
+ selectedStage=n;setRoadSurface(n);buildRoad();
  ground.geometry.dispose();ground.geometry=createTerrainGeometry();
  for(let i=0;i<obstacles.length;i++){
   const ob=obstacles[i],x=curve(ob.z)+ob.side*ob.offset,y=terrainY(x,ob.z);ob.x=x;
