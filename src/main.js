@@ -357,7 +357,8 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
    if(dist<minDist){collision=true;const nx=dist>.001?ox/dist:1,nz=dist>.001?oz/dist:0;player.position.x+=nx*(minDist-dist+.02);player.position.z+=nz*(minDist-dist+.02);state.z=player.position.z;state.speed=Math.max(0,state.speed-8*dt);state.lateralVelocity+=nx*2;}
   }
   player.rotation.y=state.yaw;
-  player.position.y=roadY(state.z)+.08+Math.sin(state.z*.055)*.035+Math.abs(state.steer)*.035;
+  const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.12:roadY(state.z)+.08;
+  player.position.y=THREE.MathUtils.damp(player.position.y,targetSurfaceY,11,dt)+Math.sin(state.z*.055)*.025+Math.abs(state.steer)*.025;
   // The two front wheels steer together; rear wheels stay aligned with the chassis.
   for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?steerAngle:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
   player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.065,4,dt);
