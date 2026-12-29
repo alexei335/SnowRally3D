@@ -6,6 +6,7 @@ Android/WebGL прототип снежного ралли на Three.js + Capac
 - При сборке Android APK workflow загружает локально в приложение PBR-наборы 2K: diffuse/albedo, normal OpenGL, roughness и AO.
 - Используются фотограмметрические материалы Poly Haven: Snow 01, Snow 02, Snow Floor, Dirt и Rocks Ground 02.
 - Материалы упаковываются внутрь APK в `public/assets/pbr`; во время игры сетевое соединение для текстур не требуется.
+- В сборку также включается зимняя HDRI-панорама Snowy Forest Path 02 (2K) для отражений, освещения и фона.
 - Для поверхностей снега/льда/грунта применяются отдельные наборы материалов, triplanar detail, отражения окружения и тени.
 - На дороге создаются две полосы уплотнённого снега под колёсами.
 
@@ -30,6 +31,7 @@ GitHub Actions workflow `.github/workflows/android-apk.yml`:
 - [Snow Floor](https://polyhaven.com/a/snow_floor)
 - [Dirt](https://polyhaven.com/a/dirt)
 - [Rocks Ground 02](https://polyhaven.com/a/rocks_ground_02)
+- [Snowy Forest Path 02 HDRI](https://polyhaven.com/a/snowy_forest_path_02)
 
 ## Ограничения
 Это всё ещё мобильный прототип на Three.js, а не AAA-игра уровня DiRT Rally. Физика и графика требуют визуальной проверки на реальном TECNO SPARK Slim; успешная сборка сама по себе не подтверждает качество рендера, FPS или поведение автомобиля на устройстве.
