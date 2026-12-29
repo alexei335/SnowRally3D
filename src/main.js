@@ -136,10 +136,10 @@ function buildRoad(){
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
- const edge=new THREE.BufferGeometry(),ev=[],ei=[];
- for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);}}
+ const edge=new THREE.BufferGeometry(),ev=[],euv=[],ei=[];
+ for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/8,1,i/8);}}
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
- edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
+ edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setAttribute('uv',new THREE.Float32BufferAttribute(euv,2));edge.setAttribute('uv2',edge.attributes.uv.clone());edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
 setRoadSurface(selectedStage);
 buildRoad();
