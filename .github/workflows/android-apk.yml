@@ -52,6 +52,14 @@ jobs:
                 --output "public/assets/pbr/${asset}_${suffix}_2k.jpg" "$url"
             done
           done
+          mkdir -p public/assets/hdri
+          curl --fail --location --retry 3 --silent --show-error \
+            --user-agent "$UA" "https://api.polyhaven.com/files/snowy_forest_path_02" \
+            --output /tmp/snowy_forest_path_02-hdri.json
+          HDRI_URL="$(jq -r '.hdri["2k"].hdr.url // empty' /tmp/snowy_forest_path_02-hdri.json)"
+          test -n "$HDRI_URL"
+          curl --fail --location --retry 3 --silent --show-error \
+            --output public/assets/hdri/snowy_forest_path_02_2k.hdr "$HDRI_URL"
       - name: Build web game
         run: npm run build
       - name: Generate Android project
