@@ -123,11 +123,11 @@ function applyPhotoSet(material,setName,rx,ry){
  material.needsUpdate=true;
 }
 function refreshPhotoMaterials(){
- applyPhotoSet(snow,'snow',7,18);applyPhotoSet(snowDark,'snow',6,16);
+ applyPhotoSet(snow,'snow',750,1800);applyPhotoSet(snowDark,'snow',130,1650);
  const surface=activeStage().surface;
- if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow',3,90);
- else if(surface==='ГРУНТ'||surface==='КАМНИ')applyPhotoSet(roadMat,'dirt',3,90);
- else applyPhotoSet(roadMat,'snow',3,90);
+ if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow',6.5,1500);
+ else if(surface==='ГРУНТ'||surface==='КАМНИ')applyPhotoSet(roadMat,'dirt',6.5,1500);
+ else applyPhotoSet(roadMat,'snow',6.5,1500);
 }
 for(const [setName,asset] of Object.entries(photoAssetDefs)){
  const base=asset.base;
@@ -156,6 +156,7 @@ function setRoadSurface(stageIndex){
  rutMat.map=maps.map;rutMat.roughnessMap=maps.roughnessMap;rutMat.normalMap=maps.normalMap;
  rutMat.color.set(surface==='СНЕГ'?0x879ca7:surface==='ЛЁД'?0x7193a5:0x57534d);
  rutMat.roughness=surface==='ЛЁД'?.36:.99;rutMat.needsUpdate=true;
+ refreshPhotoMaterials();
 }
 const carDefs=[
  ['ARCTIC R1',0xc52d36,1.00,1.00,1.00],['FROST GT',0xe8e8e2,1.08,.94,1.02],['RALLY 200',0x245d9a,.96,1.12,.96],
@@ -189,7 +190,7 @@ let roadGroup=null;
 function buildRoad(){
  if(roadGroup)scene.remove(roadGroup);roadGroup=new THREE.Group();
  const seg=1200,verts=[],uv=[],idx=[];
- for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/seg);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
@@ -200,7 +201,7 @@ function buildRoad(){
   for(const side of [-1,1]){
    const center=c+side*2.22;
    rv.push(center-.34,y,z,center+.34,y,z);
-   ruv.push(0,i/16,1,i/16);
+   ruv.push(0,i/seg,1,i/seg);
   }
  }
  for(let i=0;i<seg;i++)for(let side=0;side<2;side++){
@@ -211,7 +212,7 @@ function buildRoad(){
  rutGeo.setAttribute('uv2',rutGeo.attributes.uv.clone());rutGeo.setIndex(ri);rutGeo.computeVertexNormals();
  const ruts=new THREE.Mesh(rutGeo,rutMat);ruts.receiveShadow=true;roadGroup.add(ruts);
  const edge=new THREE.BufferGeometry(),ev=[],euv=[],ei=[];
- for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/8,1,i/8);}}
+ for(let i=0;i<=seg;i++){const z=i*2.5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);euv.push(0,i/seg,1,i/seg);}}
  for(let i=0;i<seg;i++)for(let s=0;s<2;s++){const a=i*4+s*2;ei.push(a,a+4,a+1,a+1,a+4,a+5);}
  edge.setAttribute('position',new THREE.Float32BufferAttribute(ev,3));edge.setAttribute('uv',new THREE.Float32BufferAttribute(euv,2));edge.setAttribute('uv2',edge.attributes.uv.clone());edge.setIndex(ei);edge.computeVertexNormals();const em=new THREE.Mesh(edge,iceMat);em.receiveShadow=true;roadGroup.add(em);scene.add(roadGroup);
 }
