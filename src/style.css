@@ -17,3 +17,5 @@
 .settings-card h1{font-size:23px;letter-spacing:3px;margin:0 0 18px}.settings-card label{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 0;border-bottom:1px solid #ffffff18;font-size:12px;letter-spacing:1px}.settings-card select{max-width:155px;padding:7px;background:#183345;color:white;border:1px solid #ffffff40;border-radius:6px}.settings-card input[type=range]{max-width:145px}.settings-card input[type=checkbox]{accent-color:#42c7e8}
 #settings-close{width:100%;margin-top:18px;padding:11px;background:#087b99;border:0;border-radius:8px;color:white;font:700 14px Rajdhani,sans-serif;letter-spacing:2px}
 @media(max-height:520px){.menu-card{padding:12px 18px}.menu-brand{font-size:19px;margin-bottom:8px}.menu-card h1{font-size:19px;margin:6px 0 10px}.stage-options{grid-template-columns:repeat(2,1fr)}.stage-options button{padding:7px}.menu-card h2{margin:8px 0 5px}.car-options button{min-height:24px}#start-race{margin-top:8px;padding:9px}}
+
+.asset-credit{margin-top:8px;text-align:center;color:#8daebb;font:600 9px Rajdhani,Arial,sans-serif;letter-spacing:1.35px;opacity:.78}
