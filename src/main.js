@@ -85,15 +85,21 @@ const treeGeo=new THREE.ConeGeometry(1,1,7),trunkGeo=new THREE.CylinderGeometry(
 const treeMat=mat(0x29434a),trunkMat=mat(0x584b40),dummy=new THREE.Object3D();
 const trunks=new THREE.InstancedMesh(trunkGeo,trunkMat,520),crowns=new THREE.InstancedMesh(treeGeo,treeMat,520);
 const obstacles=[];
-for(let i=0;i<520;i++){const z=Math.random()*3100+20,s=Math.random()<.5?-1:1,x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
- obstacles.push({x,z,r:Math.max(1.25,scale*.27),kind:'tree',hit:false});
- dummy.position.set(x,roadY(z)+scale*.18-.6,z);dummy.scale.set(scale*.24,scale*.43,scale*.24);dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
- dummy.position.set(x,roadY(z)+scale*.7-.6,z);dummy.scale.set(scale*.65,scale,scale*.65);dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);}
-trunks.castShadow=true;crowns.castShadow=true;scene.add(trunks,crowns);
-const rocks=[];
-for(let i=0;i<125;i++){const z=25+Math.random()*3050,s=Math.random()<.5?-1:1,x=curve(z)+s*(4.1+Math.random()*2.2),r=.35+Math.random()*1.1;
- const mesh=new THREE.Mesh(new THREE.DodecahedronGeometry(r,1),mat(0x68747a));mesh.position.set(x,roadY(z)+r*.45,z);mesh.rotation.set(Math.random(),Math.random(),Math.random());mesh.castShadow=true;mesh.receiveShadow=true;scene.add(mesh);
- rocks.push({x,z,r:r+.65,mesh,kind:'rock'});}
+for(let i=0;i<520;i++){
+ const z=Math.random()*3100+20,s=Math.random()<.5?-1:1;
+ const x=curve(z)+s*(8.4+Math.random()*2.8),scale=2.8+Math.random()*7;
+ const groundY=-.78+Math.sin(z*.025+x*.04)*.35+Math.sin(z*.008)*.6;
+ obstacles.push({x,z,r:Math.max(.75,scale*.19),kind:'tree',hit:false});
+ // Trunk starts at the snow surface; crown overlaps its top instead of floating above it.
+ dummy.position.set(x,groundY+scale*.42,z);
+ dummy.scale.set(scale*.24,scale*.70,scale*.24);
+ dummy.rotation.set(0,Math.random()*6,0);dummy.updateMatrix();trunks.setMatrixAt(i,dummy.matrix);
+ dummy.position.set(x,groundY+scale*1.08,z);
+ dummy.scale.set(scale*.65,scale*1.25,scale*.65);
+ dummy.updateMatrix();crowns.setMatrixAt(i,dummy.matrix);
+}
+trunks.instanceMatrix.needsUpdate=true;crowns.instanceMatrix.needsUpdate=true;
+trunks.castShadow=true;trunks.receiveShadow=true;crowns.castShadow=true;crowns.receiveShadow=true;scene.add(trunks,crowns);
 const posts=new THREE.InstancedMesh(new THREE.BoxGeometry(.13,.85,.13),mat(0xe9eff0),180);
 for(let i=0;i<90;i++)for(let j=0;j<2;j++){const z=i*34+15,s=j?1:-1;dummy.position.set(curve(z)+s*7.8,roadY(z)+.42,z);dummy.rotation.set(0,0,0);dummy.updateMatrix();posts.setMatrixAt(i*2+j,dummy.matrix);}posts.castShadow=true;scene.add(posts);
 
@@ -178,13 +184,15 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   state.speed+=accel*dt;state.speed-=brake*dt;state.speed-=state.speed*(state.speed>0?.29:1.8)*dt;
   if(held.handbrake)state.speed-=15*dt;
   state.speed=THREE.MathUtils.clamp(state.speed,0,65);
-  const kmh=Math.round(state.speed*3.6),steerScale=(.22+state.speed*.010)*(held.handbrake?1.5:1);
-  const yaw=state.steer*steerScale*surfaceGrip;
-  player.rotation.y=THREE.MathUtils.damp(player.rotation.y,yaw,4.2,dt);
-  const center=curve(state.z),lateral=state.steer*state.speed*(held.handbrake?1.05:.52)*stats.grip*surfaceGrip;
-  player.position.x+=lateral*dt;
-  player.position.x=THREE.MathUtils.damp(player.position.x,center+Math.sin(player.rotation.y)*Math.min(state.speed*.22,7),.35,dt);
-  state.z+=Math.max(0,state.speed*Math.cos(player.rotation.y)*dt);
+  const kmh=Math.round(state.speed*3.6);
+  // Bicycle-style steering: heading changes with speed, and the car moves along its heading.
+  const steerAuthority=THREE.MathUtils.clamp(state.speed/12,.12,1);
+  const targetYaw=state.steer*steerAuthority*(held.handbrake?1.05:.58)*surfaceGrip;
+  player.rotation.y=THREE.MathUtils.damp(player.rotation.y,targetYaw,2.8,dt);
+  const heading=player.rotation.y;
+  const lateralSlip=held.handbrake?state.steer*state.speed*.16:state.steer*state.speed*.035;
+  player.position.x+=(Math.sin(heading)*state.speed+lateralSlip)*dt;
+  state.z+=Math.max(0,Math.cos(heading)*state.speed*dt);
   player.position.z=state.z;
   const off=Math.abs(player.position.x-curve(state.z));
   const roadLimit=7.15;
@@ -192,7 +200,18 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   if(off>roadLimit){collision=true;const sign=Math.sign(player.position.x-curve(state.z));player.position.x=curve(state.z)+sign*roadLimit;state.speed=Math.max(0,state.speed-(off-roadLimit)*8*dt-7*dt);state.damage=Math.min(100,state.damage+dt*2);}
   // Proximity response: rocks are pushed aside; trees and rival cars absorb speed and deflect the car.
   for(const ob of rocks){if(Math.abs(ob.z-state.z)<ob.r+1.6&&Math.abs(ob.x-player.position.x)<ob.r+1.1){collision=true;const shove=Math.sign(player.position.x-ob.x||1)*Math.min(1.5,dt*3);ob.mesh.position.x+=shove;ob.x+=shove;state.speed=Math.max(0,state.speed-22*dt);state.damage=Math.min(100,state.damage+dt*5);}}
-  for(const ob of obstacles){if(Math.abs(ob.z-state.z)<ob.r+1.5&&Math.abs(ob.x-player.position.x)<ob.r+1.0){collision=true;player.position.x+=Math.sign(player.position.x-ob.x||1)*dt*2;state.speed=Math.max(0,state.speed-30*dt);state.damage=Math.min(100,state.damage+dt*6);}}
+  for(const ob of obstacles){
+   const dz=ob.z-state.z,dx=ob.x-player.position.x;
+   if(Math.abs(dz)<ob.r+1.75&&Math.abs(dx)<ob.r+1.05){
+    collision=true;
+    const push=Math.sign(dx||1);
+    player.position.x+=push*Math.min(.8,dt*5);
+    // A tree is a solid, immovable trunk: absorb a strong impact and prevent tunnelling through it.
+    state.speed=Math.max(0,state.speed-(Math.abs(dz)<1.2?48:30)*dt);
+    state.damage=Math.min(100,state.damage+dt*(Math.abs(dz)<1.2?12:6));
+    if(Math.abs(dz)<1.1)state.z=Math.min(state.z,ob.z-ob.r-1.25);
+   }
+  }
   for(const r of rivals){if(Math.abs(r.z-state.z)<3.2&&Math.abs(r.mesh.position.x-player.position.x)<2.1){collision=true;state.speed=Math.max(0,state.speed-34*dt);player.position.x+=Math.sign(player.position.x-r.mesh.position.x||1)*dt*2;}}
   player.position.y=roadY(state.z)+.08+Math.sin(state.z*.055)*.035+Math.abs(state.steer)*.04;
   // Front wheels only steer. Both front wheels receive the same angle; rear wheels remain straight.
