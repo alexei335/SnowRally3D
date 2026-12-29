@@ -370,7 +370,7 @@ function frame(now){requestAnimationFrame(frame);const dt=Math.min((now-last)/10
   const targetSurfaceY=state.offroad>.02?terrainY(player.position.x,state.z)-.165:roadY(state.z)-.165;
   player.position.y=THREE.MathUtils.damp(player.position.y,targetSurfaceY,11,dt)+Math.sin(state.z*.055)*.025+Math.abs(state.steer)*.025;
   // The two front wheels steer together; rear wheels stay aligned with the chassis.
-  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?steerAngle:0;w.pivot.position.y=.59+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
+  for(const w of player.userData.wheels){w.pivot.rotation.y=w.z>0?steerAngle:0;w.pivot.position.y=.57+Math.sin(state.z*.085+w.z*.7)*.035+Math.cos(state.z*.04+w.x)*.018;w.tire.rotation.x-=state.speed*dt*2.4;}
   player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-state.steer*.065,4,dt);
   const kmh=Math.round(state.speed*3.6);
   rivals.forEach((r,i)=>{r.z+=r.speed*dt*.48;if(r.z>state.z+125)r.z=state.z-90-i*18;const rx=curve(r.z)+Math.sin(r.z*.015+r.phase)*2.5;r.mesh.position.set(rx,roadY(r.z)-.165,r.z);r.mesh.rotation.y=Math.atan2(curve(r.z+2)-curve(r.z-2),4);});
