@@ -110,6 +110,7 @@ function terrainY(x,z){
  return -1.05+broad+ridges+shoulder;
 }
 const terrainGeo=new THREE.PlaneGeometry(1500,3600,150,360);
+terrainGeo.setAttribute('uv2',terrainGeo.attributes.uv.clone());
 const tp=terrainGeo.attributes.position;
 for(let i=0;i<tp.count;i++){const x=tp.getX(i),z=1800-tp.getY(i);tp.setZ(i,terrainY(x,z));}
 terrainGeo.rotateX(-Math.PI/2);terrainGeo.computeVertexNormals();
@@ -121,7 +122,7 @@ function buildRoad(){
  const seg=600,verts=[],uv=[],idx=[];
  for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z);for(let j=0;j<=10;j++){const x=(j/10-.5)*13;verts.push(c+x,y,z);uv.push(j/10,i/8);}}
  for(let i=0;i<seg;i++)for(let j=0;j<10;j++){const a=i*11+j,b=a+11;idx.push(a,b,a+1,a+1,b,b+1);}
- const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setIndex(idx);g.computeVertexNormals();
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(verts,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(uv,2));g.setAttribute('uv2',g.attributes.uv.clone());g.setIndex(idx);g.computeVertexNormals();
  const m=new THREE.Mesh(g,roadMat);m.receiveShadow=true;m.castShadow=true;roadGroup.add(m);
  const edge=new THREE.BufferGeometry(),ev=[],ei=[];
  for(let i=0;i<=seg;i++){const z=i*5,c=curve(z),y=roadY(z)+.035;for(const s of [-1,1]){ev.push(c+s*6.5,y,z,c+s*7.1,y+.07,z);}}
@@ -132,6 +133,7 @@ buildRoad();
 
 // Uneven banks and distant mountain silhouettes.
 const bankGeo=new THREE.PlaneGeometry(260,3300,80,240);bankGeo.rotateX(-Math.PI/2);
+bankGeo.setAttribute('uv2',bankGeo.attributes.uv.clone());
 const bp=bankGeo.attributes.position;
 for(let i=0;i<bp.count;i++){const x=bp.getX(i),z=bp.getZ(i)+1500;bp.setY(i,terrainY(x,z)+.02);}
 bankGeo.computeVertexNormals();const banks=new THREE.Mesh(bankGeo,snowDark);banks.position.set(0,-.25,1500);banks.receiveShadow=true;scene.add(banks);
