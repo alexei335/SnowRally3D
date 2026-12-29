@@ -104,11 +104,13 @@ const roadPbrMaps={snow:makePBRSet('snow',3,90),dirt:makePBRSet('rock',3,90),ice
 // Photogrammetry PBR materials from Poly Haven (CC0). Procedural maps remain as offline fallback.
 const photoLoader=new THREE.TextureLoader();
 photoLoader.setCrossOrigin('anonymous');
-const photoSets={snow:{},packedSnow:{},dirt:{}};
+const photoSets={snow:{},packedSnow:{},dirt:{},rock:{},ice:{}};
 const photoAssetDefs={
  snow:{base:'snow_01',repeat:[7,18]},
  packedSnow:{base:'snow_floor',repeat:[3,90]},
- dirt:{base:'dirt',repeat:[3,90]}
+ dirt:{base:'dirt',repeat:[3,90]},
+ rock:{base:'rocks_ground_02',repeat:[3,90]},
+ ice:{base:'snow_02',repeat:[3,90]}
 };
 function applyPhotoSet(material,setName,rx,ry){
  const set=photoSets[setName];
@@ -126,16 +128,18 @@ function refreshPhotoMaterials(){
  applyPhotoSet(snow,'snow',750,1800);applyPhotoSet(snowDark,'snow',130,1650);
  const surface=activeStage().surface;
  if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow',6.5,1500);
- else if(surface==='ГРУНТ'||surface==='КАМНИ')applyPhotoSet(roadMat,'dirt',6.5,1500);
- else applyPhotoSet(roadMat,'snow',6.5,1500);
+ else if(surface==='ГРУНТ')applyPhotoSet(roadMat,'dirt',6.5,1500);
+ else if(surface==='КАМНИ')applyPhotoSet(roadMat,'rock',6.5,1500);
+ else applyPhotoSet(roadMat,'ice',6.5,1500);
+ applyPhotoSet(iceMat,'ice',130,1650);
 }
 for(const [setName,asset] of Object.entries(photoAssetDefs)){
  const base=asset.base;
  const urls={
-  diff:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_diff_2k.jpg`,
-  normal:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_nor_gl_2k.jpg`,
-  rough:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_rough_2k.jpg`,
-  ao:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_ao_2k.jpg`
+  diff:`/assets/pbr/${base}_diff_2k.jpg`,
+  normal:`/assets/pbr/${base}_nor_gl_2k.jpg`,
+  rough:`/assets/pbr/${base}_rough_2k.jpg`,
+  ao:`/assets/pbr/${base}_ao_2k.jpg`
  };
  for(const [key,url] of Object.entries(urls)){
   photoLoader.load(url,texture=>{
