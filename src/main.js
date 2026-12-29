@@ -107,7 +107,8 @@ function terrainY(x,z){
  const fade=THREE.MathUtils.clamp(d/30,0,1);
  const broad=Math.sin(z*.004+x*.006)*1.15+Math.sin(z*.011-x*.009)*.42+Math.cos(x*.018+z*.002)*.72;
  const ridges=Math.sin(x*.035+z*.006)*.34+Math.cos(x*.052-z*.009)*.22;
- return roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges;
+ const relief=roadY(z)-.38-fade*2.2+broad*(.35+fade*.65)+ridges;
+ return Math.min(roadY(z)-.34,relief);
 }
 function createTerrainGeometry(){
  const geo=new THREE.PlaneGeometry(1500,3600,150,360);
