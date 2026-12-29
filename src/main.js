@@ -101,6 +101,51 @@ const stageDefs=[
 ];
 let selectedStage=0,selectedCar=0;
 const roadPbrMaps={snow:makePBRSet('snow',3,90),dirt:makePBRSet('rock',3,90),ice:makePBRSet('ice',3,90)};
+// Photogrammetry PBR materials from Poly Haven (CC0). Procedural maps remain as offline fallback.
+const photoLoader=new THREE.TextureLoader();
+photoLoader.setCrossOrigin('anonymous');
+const photoSets={snow:{},packedSnow:{},dirt:{}};
+const photoAssetDefs={
+ snow:{base:'snow_01',repeat:[7,18]},
+ packedSnow:{base:'snow_floor',repeat:[3,90]},
+ dirt:{base:'dirt',repeat:[3,90]}
+};
+function applyPhotoSet(material,setName,rx,ry){
+ const set=photoSets[setName];
+ for(const [key,prop] of [['diff','map'],['normal','normalMap'],['rough','roughnessMap'],['ao','aoMap']]){
+  if(!set[key])continue;
+  const tex=set[key].clone();tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(rx,ry);
+  tex.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());
+  tex.colorSpace=key==='diff'?THREE.SRGBColorSpace:THREE.NoColorSpace;
+  material[prop]=tex;
+ }
+ if(set.normal)material.normalScale.set(.52,.52);
+ material.needsUpdate=true;
+}
+function refreshPhotoMaterials(){
+ applyPhotoSet(snow,'snow',7,18);applyPhotoSet(snowDark,'snow',6,16);
+ const surface=activeStage().surface;
+ if(surface==='СНЕГ')applyPhotoSet(roadMat,'packedSnow',3,90);
+ else if(surface==='ГРУНТ'||surface==='КАМНИ')applyPhotoSet(roadMat,'dirt',3,90);
+ else applyPhotoSet(roadMat,'snow',3,90);
+}
+for(const [setName,asset] of Object.entries(photoAssetDefs)){
+ const base=asset.base;
+ const urls={
+  diff:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_diff_2k.jpg`,
+  normal:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_nor_gl_2k.jpg`,
+  rough:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_rough_2k.jpg`,
+  ao:`https://dl.polyhaven.org/file/ph-assets/Textures/jpg/2k/${base}/${base}_ao_2k.jpg`
+ };
+ for(const [key,url] of Object.entries(urls)){
+  photoLoader.load(url,texture=>{
+   texture.colorSpace=key==='diff'?THREE.SRGBColorSpace:THREE.NoColorSpace;
+   texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+   photoSets[setName][key]=texture;
+   refreshPhotoMaterials();
+  },undefined,()=>{});
+ }
+}
 function setRoadSurface(stageIndex){
  const surface=stageDefs[stageIndex].surface;
  const maps=surface==='ЛЁД'?roadPbrMaps.ice:(surface==='ГРУНТ'||surface==='КАМНИ')?roadPbrMaps.dirt:roadPbrMaps.snow;
