@@ -306,7 +306,7 @@ function makeDetailedCar(index,template=rallyModelTemplate){
    const mats=Array.isArray(o.material)?o.material:[o.material];
    const tinted=mats.map(source=>{
     const material=source.clone(),name=(source.name||o.name||'').toLowerCase();
-    if(material.color&&!/glass|window|tire|rubber|wheel|rim|lamp|light|chrome|metal|grille|interior|brake/.test(name)){
+    if(material.color&&/(paint_body|trim_(matte|gloss)_body|livery_blue_body)/.test(name)){
      material.color.multiply(new THREE.Color(d[1]));
      if('roughness' in material)material.roughness=Math.min(material.roughness,.48);
      if('metalness' in material)material.metalness=Math.max(material.metalness,.12);
